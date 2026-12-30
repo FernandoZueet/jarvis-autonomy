@@ -11,7 +11,8 @@ audit and recovery mechanisms have been tested.
    app bridge, connection sensor, stable identifiers, services registration,
    unload, diagnostics and reauthentication. Add manifest.json, hacs.json,
    translations, hassfest and HACS workflows; test on real HA OS before publishing.
-3. **Tasks:** time triggers and direct execution first, then HA event triggers,
+3. **Tasks:** internal time-trigger scheduler and recovery foundation (implemented),
+   then authenticated task management API and React UI, native actions, direct HA execution, HA event triggers,
    conditions, history, recovery, per-agent limits and AI execution.
 4. **Memory:** persistent CRUD, provenance, expiration, indexed text search.
 5. **News:** RSS/Atom ingestion, per-feed interval, safe HTTP, deduplication and

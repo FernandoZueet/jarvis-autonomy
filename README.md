@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Phase 2 — development integration bridge.** This is not a production release or a validated HACS listing.
+**Status: Phase 3a — internal task scheduler.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -30,7 +30,12 @@ commit messages and release notes are maintained in English.
 - Opt-in token-protected status bridge, persistent app identity and companion integration source.
 - HACS metadata, config flow, connectivity entity, diagnostics and a read-only native action.
 
-No login, MCP sessions, AI calls, task scheduler or feed fetcher are implemented in this phase. Home Assistant OS runtime validation and HACS checks remain pending.
+- Internal task scheduling domain, durable time triggers, execution history, and
+  single-worker dispatch with crash recovery. See [Task Scheduler](docs/Task-Scheduler.md).
+
+No scheduling UI, task write API, active scheduler process, Home Assistant task
+dispatch, login, MCP sessions, AI calls or feed fetcher are exposed in this phase.
+The app bridge remains compatible with the existing 0.2.0 integration.
 
 ## Local development
 

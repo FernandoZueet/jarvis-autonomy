@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from .database import initialize_database
 from .settings import Settings
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
 SUPERVISOR_INGRESS = ip_address("172.30.32.2")
 
@@ -53,7 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "version": VERSION, "phase": "integration"}
+        return {"status": "ok", "version": VERSION, "phase": "scheduler-foundation"}
 
     @app.get(BRIDGE_STATUS_PATH)
     async def bridge_status() -> dict[str, str | int]:

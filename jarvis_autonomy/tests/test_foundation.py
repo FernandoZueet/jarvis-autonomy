@@ -15,7 +15,7 @@ def test_database_migrates_twice(tmp_path: Path) -> None:
     try:
         assert {"users", "roles", "permissions", "user_roles", "role_permissions", "api_keys", "audit_logs", "alembic_version"} <= set(inspect(engine).get_table_names())
         with engine.connect() as connection:
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002_installation_identity"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_task_scheduler"
             assert connection.exec_driver_sql("PRAGMA journal_mode").scalar_one() == "wal"
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
             assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar_one() == 0
@@ -27,7 +27,7 @@ def test_ingress_health(tmp_path: Path) -> None:
     with TestClient(app, client=("172.30.32.2", 5000)) as client:
         result = client.get("/api/v1/health")
         assert result.status_code == 200
-        assert result.json() == {"status": "ok", "version": "0.2.0", "phase": "integration"}
+        assert result.json() == {"status": "ok", "version": "0.3.0", "phase": "scheduler-foundation"}
         assert result.headers["x-content-type-options"] == "nosniff"
 
 def test_direct_connection_and_header_spoof_rejected(tmp_path: Path) -> None:
@@ -77,3 +77,23 @@ def test_installation_identity_persists(tmp_path: Path) -> None:
     assert str(UUID(first)) == first
     assert initialize_database(tmp_path) == first
     assert initialize_database(tmp_path / "other") != first
+
+
+def test_upgrade_from_phase_two_preserves_data(tmp_path: Path) -> None:
+    from alembic import command
+    from alembic.config import Config
+    engine = make_engine(tmp_path / "jarvis.db")
+    try:
+        with engine.connect() as conn:
+            config = Config(str(Path(__file__).resolve().parents[1] / "backend" / "alembic.ini"))
+            config.attributes["connection"] = conn
+            command.upgrade(config, "0002_installation_identity")
+            original = conn.exec_driver_sql("SELECT instance_id FROM installation").scalar_one()
+            conn.exec_driver_sql("INSERT INTO users (id, display_name) VALUES ('existing', 'Existing user')")
+            conn.commit()
+        assert initialize_database(tmp_path) == original
+        with engine.connect() as conn:
+            assert conn.exec_driver_sql("SELECT display_name FROM users WHERE id = 'existing'").scalar_one() == "Existing user"
+            assert {"tasks", "task_runs"} <= set(inspect(conn).get_table_names())
+    finally:
+        engine.dispose()
