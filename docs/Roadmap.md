@@ -13,7 +13,7 @@ audit and recovery mechanisms have been tested.
    translations, hassfest and HACS workflows; test on real HA OS before publishing.
 3. **Tasks:** internal time-trigger scheduler and recovery foundation (implemented),
    authenticated task management API and React UI in test mode (implemented),
-   then native actions, direct HA execution, HA event triggers,
+   native task actions and approved-script execution (implemented), then HA event triggers, arbitrary action policy,
    conditions, history, recovery, per-agent limits and AI execution.
 4. **Memory:** persistent CRUD, provenance, expiration, indexed text search.
 5. **News:** RSS/Atom ingestion, per-feed interval, safe HTTP, deduplication and

@@ -10,14 +10,15 @@ import sys
 def main() -> None:
     options_path = Path("/data/options.json")
     options = json.loads(options_path.read_text(encoding="utf-8")) if options_path.exists() else {}
-    token = options.get("bridge_token")
-    if token is not None and not isinstance(token, str):
-        raise SystemExit("Invalid bridge token configuration.")
     env = os.environ.copy()
-    if token:
-        env["JARVIS_BRIDGE_TOKEN"] = token
-    else:
-        env.pop("JARVIS_BRIDGE_TOKEN", None)
+    for option, variable in (("bridge_token", "JARVIS_BRIDGE_TOKEN"), ("task_token", "JARVIS_TASK_TOKEN")):
+        token = options.get(option)
+        if token is not None and not isinstance(token, str):
+            raise SystemExit("Invalid token configuration.")
+        if token:
+            env[variable] = token
+        else:
+            env.pop(variable, None)
     os.execvpe("gosu", ["gosu", "jarvis", *sys.argv[1:]], env)
 
 

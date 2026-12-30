@@ -15,6 +15,7 @@ PANEL_HEADER = "X-Jarvis-Panel"
 @dataclass(frozen=True, slots=True)
 class PanelActor:
     id: str
+    can_manage_scripts: bool = False
 
 
 def panel_actor(request: Request) -> PanelActor:
@@ -61,3 +62,11 @@ def _resolve_user(engine: Engine, subject: str, display: str) -> str:
         if not row.enabled:
             raise HTTPException(403, "User is disabled")
         return str(row.id)
+
+
+def task_actor(request: Request) -> PanelActor:
+    """Native capability is established only by the authenticated bridge boundary."""
+    if getattr(request.state, "native_tasks_authenticated", False):
+        return PanelActor(_resolve_user(request.app.state.engine, "bridge:tasks",
+                                        "Home Assistant task integration"), can_manage_scripts=True)
+    return panel_actor(request)

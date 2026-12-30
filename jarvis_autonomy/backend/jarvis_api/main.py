@@ -4,20 +4,22 @@ from asyncio import CancelledError, create_task, to_thread
 from ipaddress import ip_address
 from hmac import compare_digest
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .database import initialize_database, make_engine
 from .settings import Settings
 from .panel import SUPERVISOR_INGRESS
-from .tasks.routes import router as tasks_router
+from .tasks.routes import router as tasks_router, read_json
+from .tasks.dispatch import SCRIPT_HANDLER, DispatchResult, ScriptDispatch
 from .tasks.scheduler import TaskScheduler
 from .tasks.service import TaskService, TEST_HANDLER, record_execution
 from .tasks.store import TaskConflict, TaskNotFound, TaskStore
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
+NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings.from_env()
@@ -29,7 +31,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _app.state.engine = engine
         try:
             store = await to_thread(TaskStore, engine)
-            scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution})
+            dispatch = ScriptDispatch(config.task_token is not None)
+            _app.state.dispatch = dispatch
+            scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution, SCRIPT_HANDLER: dispatch.execute})
             await to_thread(store.recover, scheduler.now())
             _app.state.task_service = TaskService(store, scheduler)
             worker = create_task(scheduler.serve(recover=False))
@@ -54,13 +58,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError:
             peer = None
         allowed = peer == SUPERVISOR_INGRESS if config.mode == "ingress" else bool(peer and peer.is_loopback)
-        if request.url.path == BRIDGE_STATUS_PATH:
-            if config.bridge_token is None:
+        path = request.url.path
+        native = any(path == prefix or path.startswith(prefix + "/") for prefix in NATIVE_PREFIXES)
+        if path == BRIDGE_STATUS_PATH or native:
+            token = config.task_token if native else config.bridge_token
+            if token is None:
                 return JSONResponse({"detail": "Bridge disabled"}, status_code=404, headers={"Cache-Control": "no-store"})
             supplied = request.headers.get("authorization", "")
-            expected = "Bearer " + config.bridge_token
-            if not supplied.isascii() or not compare_digest(supplied, expected):
+            if not supplied.isascii() or not compare_digest(supplied, "Bearer " + token):
                 return JSONResponse({"detail": "Unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
+            if native:
+                if request.headers.get("x-jarvis-instance") != app.state.instance_id:
+                    return JSONResponse({"detail": "Installation identity mismatch"}, status_code=403)
+                request.state.native_tasks_authenticated = True
         elif not allowed:
             return JSONResponse({"detail": "Forbidden"}, status_code=403)
         response = await call_next(request)
@@ -73,7 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "version": VERSION, "phase": "task-management"}
+        return {"status": "ok", "version": VERSION, "phase": "native-tasks"}
 
     @app.get(BRIDGE_STATUS_PATH)
     async def bridge_status() -> dict[str, str | int]:
@@ -92,7 +102,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def invalid_task(_request: Request, _exc: ValueError):
         return JSONResponse({"detail": "Invalid task definition or schedule"}, status_code=422)
 
-    app.include_router(tasks_router)
+    app.include_router(tasks_router, prefix="/api/v1/tasks")
+    app.include_router(tasks_router, prefix="/api/v1/bridge/tasks")
+
+    @app.post("/api/v1/bridge/dispatch/next")
+    async def next_dispatch():
+        job = app.state.dispatch.take()
+        if job is None:
+            return Response(status_code=204)
+        return job
+
+    @app.post("/api/v1/bridge/dispatch/{run_id}/result", status_code=204)
+    async def finish_dispatch(run_id: str, request: Request):
+        app.state.dispatch.finish(run_id, await read_json(request, DispatchResult))
+        return Response(status_code=204)
 
     if config.static_dir.is_dir():
         app.mount("/", StaticFiles(directory=config.static_dir, html=True), name="panel")

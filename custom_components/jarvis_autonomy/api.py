@@ -94,3 +94,40 @@ class BridgeClient:
         if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", version):
             raise BridgeError("Invalid application version.")
         return BridgeStatus(instance_id, version, BRIDGE_API_VERSION)
+
+
+class TaskBridgeClient:
+    """Separate native task capability; never use the read-only status token."""
+
+    def __init__(self, session: ClientSession, host: str, token: str, instance_id: str) -> None:
+        self._session = session
+        self._base = f"http://{normalize_host(host)}:{BRIDGE_PORT}/api/v1/bridge/"
+        self._token = validate_token(token)
+        self._instance_id = str(UUID(instance_id))
+
+    async def async_request(self, method: str, path: str, body: dict | None = None) -> dict | list | None:
+        """Use only fixed bridge routes constructed by the integration."""
+        try:
+            async with self._session.request(
+                method, self._base + path, json=body,
+                headers={"Authorization": f"Bearer {self._token}", "X-Jarvis-Instance": self._instance_id},
+                timeout=ClientTimeout(total=70 if method == "POST" and path.endswith("/runs") else 10),
+                allow_redirects=False,
+            ) as response:
+                if response.status == 204:
+                    return None
+                if response.status == 401:
+                    raise BridgeAuthError("The app rejected the task token.")
+                if response.status not in (200, 201):
+                    raise BridgeError(f"Task bridge request rejected (HTTP {response.status}).")
+                data = bytearray()
+                async for chunk in response.content.iter_chunked(4096):
+                    if len(data) + len(chunk) > 262_144:
+                        raise BridgeError("Task bridge response too large.")
+                    data.extend(chunk)
+                result = json.loads(data)
+                if not isinstance(result, (dict, list)):
+                    raise BridgeError("Invalid task bridge response.")
+                return result
+        except (ClientError, TimeoutError, ValueError) as exc:
+            raise BridgeError("Task bridge unavailable.") from exc

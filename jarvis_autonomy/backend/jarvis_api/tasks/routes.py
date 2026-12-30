@@ -5,12 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ValidationError
 
-from ..panel import PanelActor, panel_actor
+from ..panel import PanelActor, task_actor
 from .models import Run, Task
 from .service import SetEnabled, TaskInput, TaskService
 
-router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
-Actor = Annotated[PanelActor, Depends(panel_actor)]
+router = APIRouter(tags=["tasks"])
+Actor = Annotated[PanelActor, Depends(task_actor)]
 T = TypeVar("T", bound=BaseModel)
 MAX_BODY = 32_768
 

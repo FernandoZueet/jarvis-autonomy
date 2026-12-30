@@ -1,10 +1,10 @@
-# Task scheduler — phase 3b
+# Task scheduler — phase 3c
 
-App 0.4.0 runs the scheduling domain and exposes a task management panel in
-test mode. The worker's sole registered action, `system.record`, succeeds by
-recording execution history; it cannot call Home Assistant, the AI, the shell,
-or external networks. The companion integration remains at 0.2.0
-(bridge protocol version 1). Existing databases are migrated in place.
+App 0.5.0 runs the scheduling domain, exposes a test-mode task management panel,
+and supports optional approved-script dispatch through the 0.5.0 companion
+integration. The read-only status bridge remains protocol version 1. The
+`system.record` action has no external side effects; the native-only
+`ha.script` action uses the separate task bridge. See [Native Tasks](Native-Tasks.md).
 
 ## Components
 
@@ -12,7 +12,7 @@ or external networks. The companion integration remains at 0.2.0
 - `tasks.store`: SQLAlchemy repository, atomic occurrence claims, CRUD,
   enable/disable, upcoming occurrence, execution history and recovery.
 - `tasks.service` and `tasks.routes`: shared application service and versioned
-  panel API; only test task definitions can be written.
+  panel API; panel calls can write only test tasks; native calls can also manage approved-script tasks.
 - `tasks.scheduler`: asyncio worker with an explicit handler registry,
   one concurrent execution and timeout handling. No dynamically imported
   handlers, shell commands, executable templates or untrusted Python.
@@ -99,9 +99,10 @@ not role-based authorization. User IDs are read only from trusted Supervisor
 requests, mapped into the existing users table and used for ownership and audit.
 Unknown Ingress identities and disabled local users are denied; in development,
 a synthetic local identity is used. Do not interpret panel_admin as a general
-administrative authorization API. Per-role and per-resource permissions, native
-Home Assistant actions, real execution, MCP, events and AI dispatch are
-subsequent steps. No new privileged HA access is requested by this release.
+administrative authorization API. The native integration optionally manages approved script tasks using a distinct
+capability token and HA admin actions. Arbitrary service execution, detailed
+role permissions, MCP, events and AI dispatch remain future work. No privileged
+Supervisor Core API access is requested.
 
 Use a single scheduler instance in one process. The eventual production action
 service must enforce action-specific authorization, validation and execution

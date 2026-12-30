@@ -56,6 +56,159 @@
           "description": "Selecione uma configuração carregada do Jarvis Autonomy."
         }
       }
+    },
+    "create_task": {
+      "name": "Cria uma tarefa",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "schedule": {
+          "name": "Agendamento"
+        },
+        "misfire": {
+          "name": "Política de atraso"
+        },
+        "script": {
+          "name": "Script aprovado (opcional)"
+        }
+      }
+    },
+    "update_task": {
+      "name": "Atualizar tarefa",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "task_id": {
+          "name": "ID da tarefa"
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "schedule": {
+          "name": "Agendamento"
+        },
+        "misfire": {
+          "name": "Política de atraso"
+        },
+        "script": {
+          "name": "Script aprovado (opcional)"
+        }
+      }
+    },
+    "set_task_enabled": {
+      "name": "Ativar ou desativar tarefa",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "task_id": {
+          "name": "ID da tarefa"
+        },
+        "enabled": {
+          "name": "Ativada"
+        }
+      }
+    },
+    "delete_task": {
+      "name": "Excluir tarefa",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "task_id": {
+          "name": "ID da tarefa"
+        }
+      }
+    },
+    "run_task": {
+      "name": "Executar tarefa",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "task_id": {
+          "name": "ID da tarefa"
+        }
+      }
+    },
+    "get_task": {
+      "name": "Consultar tarefa",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "task_id": {
+          "name": "ID da tarefa"
+        }
+      }
+    },
+    "list_tasks": {
+      "name": "Listar tarefas",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "limit": {
+          "name": "Limite"
+        },
+        "offset": {
+          "name": "Deslocamento"
+        }
+      }
+    },
+    "get_task_runs": {
+      "name": "Consultar histórico",
+      "description": "Gerencia tarefas do Jarvis Autonomy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        },
+        "task_id": {
+          "name": "ID da tarefa"
+        },
+        "limit": {
+          "name": "Limite"
+        },
+        "offset": {
+          "name": "Deslocamento"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tarefas nativas",
+        "description": "Use um token de tarefas separado e selecione os scripts autorizados. Deixe vazio para desativar.",
+        "data": {
+          "task_token": "Token de tarefas",
+          "allowed_scripts": "Scripts autorizados"
+        }
+      }
+    },
+    "error": {
+      "invalid_task_options": "Token ou scripts inválidos.",
+      "invalid_task_connection": "Não foi possível autorizar o token de tarefas."
     }
   }
 }

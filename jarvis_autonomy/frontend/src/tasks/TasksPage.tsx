@@ -103,7 +103,7 @@ export function TasksPage() {
       <div><h1>Tasks</h1><p className="muted">Manage schedules and execution history.</p></div>
       <button className="primary" disabled={busy || loading || !!edit} onClick={() => { setEdit("new"); setPendingDelete(null); }}>+ New task</button>
     </div>
-    <div className="banner"><strong>Test mode</strong><span>Tasks record execution history only. Home Assistant actions and AI calls are not enabled.</span></div>
+    <div className="banner"><strong>Task actions</strong><span>Panel tasks record history. Approved script tasks are managed through Home Assistant native actions.</span></div>
     <div aria-live="polite">{notice && <p className="notice">{notice}</p>}</div>
     {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
     {edit && <TaskForm key={edit === "new" ? "new" : edit.id} task={edit === "new" ? undefined : edit} busy={busy} onSave={save} onCancel={() => setEdit(null)} />}
@@ -121,7 +121,7 @@ export function TasksPage() {
           <tbody>{tasks.map(task => {
             const supported = task.definition.handler === "system.record";
             return <tr key={task.id}>
-              <td><strong className="task-name">{task.definition.name}</strong><span className="schedule">{scheduleLabel(task.definition.schedule)}</span>{!supported && <span className="schedule">Unsupported test action</span>}</td>
+              <td><strong className="task-name">{task.definition.name}</strong><span className="schedule">{scheduleLabel(task.definition.schedule)}</span>{!supported && <span className="schedule">Managed in Home Assistant</span>}</td>
               <td><button type="button" role="switch" aria-label={`Enable ${task.definition.name}`} aria-checked={task.enabled} className={`switch ${task.enabled ? "on" : ""}`} disabled={busy || !supported} onClick={() => toggle(task)}><span className="switch-track" aria-hidden="true"/><span>{task.enabled ? "On" : "Off"}</span></button></td>
               <td className="next-time">{dateLabel(task.next_run)}</td>
               <td><div className="row-actions">

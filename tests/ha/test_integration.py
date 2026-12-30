@@ -81,3 +81,29 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
                 "jarvis_autonomy", "get_status", {"config_entry_id": "missing"},
                 blocking=True, return_response=True,
             )
+
+    async def test_native_task_services_and_script_permission(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from homeassistant.config_entries import ConfigEntryState
+
+        async_setup_services(self.hass)
+        client = AsyncMock()
+        client.async_request.return_value = {"id": "created", "enabled": False}
+        entry = SimpleNamespace(domain="jarvis_autonomy", state=ConfigEntryState.LOADED,
+                                runtime_data=SimpleNamespace(task_client=client,
+                                    allowed_scripts=frozenset({"script.approved"})))
+        data = {"config_entry_id": "test", "name": "Test", "schedule": {"kind": "interval", "seconds": 60}}
+        with patch.object(ConfigEntries, "async_get_entry", return_value=entry):
+            with self.assertRaises(ServiceValidationError):
+                await self.hass.services.async_call("jarvis_autonomy", "create_task",
+                    {**data, "script": "script.denied"}, blocking=True, return_response=True)
+            client.async_request.assert_not_awaited()
+            result = await self.hass.services.async_call("jarvis_autonomy", "create_task",
+                {**data, "script": "script.approved"}, blocking=True, return_response=True)
+            self.assertEqual(result["id"], "created")
+            self.assertEqual(client.async_request.call_args.args[2]["script"], "script.approved")
+            client.async_request.return_value = [{"id": "created"}]
+            result = await self.hass.services.async_call("jarvis_autonomy", "list_tasks",
+                {"config_entry_id": "test"}, blocking=True, return_response=True)
+            self.assertEqual(result, {"tasks": [{"id": "created"}]})

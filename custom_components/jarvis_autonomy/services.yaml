@@ -5,3 +5,153 @@ get_status:
       selector:
         config_entry:
           integration: jarvis_autonomy
+create_task:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    name:
+      required: true
+      selector:
+        text: {}
+    schedule:
+      required: true
+      selector:
+        object: {}
+    misfire:
+      selector:
+        select:
+          options:
+            - skip
+            - run_once
+    script:
+      selector:
+        entity:
+          filter:
+            - domain: script
+update_task:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    task_id:
+      required: true
+      selector:
+        text: {}
+    name:
+      required: true
+      selector:
+        text: {}
+    schedule:
+      required: true
+      selector:
+        object: {}
+    misfire:
+      selector:
+        select:
+          options:
+            - skip
+            - run_once
+    script:
+      selector:
+        entity:
+          filter:
+            - domain: script
+set_task_enabled:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    task_id:
+      required: true
+      selector:
+        text: {}
+    enabled:
+      required: true
+      selector:
+        boolean: {}
+delete_task:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    task_id:
+      required: true
+      selector:
+        text: {}
+run_task:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    task_id:
+      required: true
+      selector:
+        text: {}
+get_task:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    task_id:
+      required: true
+      selector:
+        text: {}
+list_tasks:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    limit:
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    offset:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
+get_task_runs:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jarvis_autonomy
+    task_id:
+      required: true
+      selector:
+        text: {}
+    limit:
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    offset:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: box

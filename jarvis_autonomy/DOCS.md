@@ -1,9 +1,8 @@
 # Jarvis Autonomy
 
-Task management in test mode is available through Ingress. Create, enable,
-disable, edit, delete and manually run tasks; view execution history. The only
-available action records a test execution and cannot call Home Assistant or AI.
-The optional bridge_token enables the authenticated read-only status endpoint
-for the existing 0.2.0 companion integration. No MCP tools are exposed yet.
-Persistent data is stored in /data/jarvis. See the repository documentation
-for setup and security limitations.
+Manage and test schedules through Ingress. App and integration 0.5.0 add
+optional native task actions and approved Home Assistant script execution.
+The existing bridge_token is read-only. To opt in to native task management,
+set a separate task_token in app configuration and integration options, then
+choose the scripts that may execute. See docs/Native-Tasks.md in the repository.
+Panel-created tasks remain test-only. No MCP tools or AI calls are exposed yet.

@@ -9,8 +9,10 @@ Do not expose it directly to the internet or deploy it as a production service.
 - Do not accept forwarded IP or identity headers from untrusted direct clients.
 - The task panel verifies the Supervisor peer and trusted user ID, denies unknown
   identities, requires a custom mutation header, and exposes only a test record
-  action. Role-based authorization is not implemented; do not expose real effects
-  before adding it. The bridge token authorizes only read-only status.
+  action. The panel cannot manage real effects. The status bridge token authorizes only read-only status.
+- Native tasks need a distinct, optional task token and matching installation ID. HA
+  admin services manage them; a local script allowlist is enforced on every dispatch.
+  No arbitrary service names, arguments, or broad HA API access are accepted.
 - Never put credentials in source, feed URLs, logs, diagnostics or prompts.
 - Future MCP endpoints must use an authenticated transport and enforce permissions
   for discovery and invocation, including when tools have been disabled.

@@ -56,6 +56,159 @@
           "description": "Select a loaded Jarvis Autonomy configuration."
         }
       }
+    },
+    "create_task": {
+      "name": "Create task",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "name": {
+          "name": "Name"
+        },
+        "schedule": {
+          "name": "Schedule"
+        },
+        "misfire": {
+          "name": "Missed execution policy"
+        },
+        "script": {
+          "name": "Approved script (optional)"
+        }
+      }
+    },
+    "update_task": {
+      "name": "Update task",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "task_id": {
+          "name": "Task ID"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "schedule": {
+          "name": "Schedule"
+        },
+        "misfire": {
+          "name": "Missed execution policy"
+        },
+        "script": {
+          "name": "Approved script (optional)"
+        }
+      }
+    },
+    "set_task_enabled": {
+      "name": "Set task enabled",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "task_id": {
+          "name": "Task ID"
+        },
+        "enabled": {
+          "name": "Enabled"
+        }
+      }
+    },
+    "delete_task": {
+      "name": "Delete task",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "task_id": {
+          "name": "Task ID"
+        }
+      }
+    },
+    "run_task": {
+      "name": "Run task",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "task_id": {
+          "name": "Task ID"
+        }
+      }
+    },
+    "get_task": {
+      "name": "Get task",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "task_id": {
+          "name": "Task ID"
+        }
+      }
+    },
+    "list_tasks": {
+      "name": "List tasks",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "limit": {
+          "name": "Limit"
+        },
+        "offset": {
+          "name": "Offset"
+        }
+      }
+    },
+    "get_task_runs": {
+      "name": "Get task history",
+      "description": "Manage Jarvis Autonomy tasks.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        },
+        "task_id": {
+          "name": "Task ID"
+        },
+        "limit": {
+          "name": "Limit"
+        },
+        "offset": {
+          "name": "Offset"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Native tasks",
+        "description": "Use a separate task token and select approved scripts. Leave empty to disable.",
+        "data": {
+          "task_token": "Task token",
+          "allowed_scripts": "Approved scripts"
+        }
+      }
+    },
+    "error": {
+      "invalid_task_options": "Invalid token or script selection.",
+      "invalid_task_connection": "Unable to authorize the task token."
     }
   }
 }

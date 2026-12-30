@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import BridgeAuthError, BridgeClient, BridgeError, BridgeStatus
+from .api import BridgeAuthError, BridgeClient, BridgeError, BridgeStatus, TaskBridgeClient
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +28,8 @@ class JarvisCoordinator(DataUpdateCoordinator[BridgeStatus]):
             always_update=False,
         )
         self.client = client
+        self.task_client: TaskBridgeClient | None = None
+        self.allowed_scripts: frozenset[str] = frozenset()
 
     async def _async_update_data(self) -> BridgeStatus:
         try:
