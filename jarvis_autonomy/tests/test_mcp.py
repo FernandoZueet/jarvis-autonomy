@@ -127,6 +127,7 @@ def test_supervisor_discovery_payload_and_removal(tmp_path, monkeypatch):
             return Response()
 
     monkeypatch.setenv("SUPERVISOR_TOKEN", "supervisor-test-token")
+    monkeypatch.delenv("SUPERVISOR_SOCKET", raising=False)
     monkeypatch.setattr(discovery.socket, "gethostname", lambda: "local-jarvis-autonomy")
     monkeypatch.setattr(discovery, "build_opener", lambda *_args: Opener())
     discovery.publish_discovery(tmp_path, TOKEN)

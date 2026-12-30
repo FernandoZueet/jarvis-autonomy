@@ -1,13 +1,13 @@
 # Home Assistant integration
 
 **Development branch, not released.** This phase targets Home Assistant
-2026.12 or newer. The status bridge remains protocol 1. Update both components to 0.10.0. The version floor is a target, not a verified support
+2026.12 or newer. The status bridge remains protocol 1. Update both components to 0.10.1. The version floor is a target, not a verified support
 matrix. Home Assistant OS and HACS installation tests are required before
 merging this implementation to main.
 
 ## Connect the app and integration
 
-Update both components to 0.10.0. Start the app and confirm its discovery in
+Update both components to 0.10.1. Start the app and confirm its discovery in
 Settings > Devices & services. For manual development installation, copy
 only `custom_components/jarvis_autonomy` to the HA configuration directory,
 restart HA and select Add integration > Jarvis Autonomy.
@@ -38,3 +38,5 @@ References:
 - https://contributors.home-assistant.io/core/integrations/fetching-data/
 - https://contributors.home-assistant.io/core/integrations/actions/
 - https://hacs.dev/docs/publish/integration/
+
+Discovery prefers the authenticated Supervisor Unix socket when supplied and supports the legacy internal TCP API using the app-scoped credential. Publication retries briefly during startup. The app logs show the discovery service name, success, or sanitized failure status; no connection credentials are logged.

@@ -2,27 +2,26 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to Jarvis Autonomy",
-        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
+        "title": "Connect to Jarvis Autonomy"
       },
       "confirm": {
-        "title": "Connect to Jarvis Autonomy",
-        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
+        "title": "Connect to Jarvis Autonomy"
       },
       "reconfigure": {
-        "title": "Connect to Jarvis Autonomy",
-        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
+        "title": "Connect to Jarvis Autonomy"
       },
       "reauth_confirm": {
-        "title": "Connect to Jarvis Autonomy",
-        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
+        "title": "Connect to Jarvis Autonomy"
       }
     },
     "error": {
-      "invalid_auth": "The app rejected the bridge token.",
+      "invalid_auth": "The internal connection could not be authenticated.",
       "unsupported_version": "The app bridge protocol is incompatible.",
       "cannot_connect": "Unable to connect to the Jarvis app.",
-      "app_not_found": "Start the app and try again."
+      "app_not_found": "Supervisor has not found Jarvis Autonomy. Check the app logs.",
+      "supervisor_unavailable": "Unable to query Supervisor. Check Home Assistant logs.",
+      "invalid_discovery_data": "Supervisor returned invalid connection data. Update the app and integration.",
+      "ambiguous_discovery": "More than one Jarvis Autonomy connection was found."
     },
     "abort": {
       "already_configured": "This app is already configured.",

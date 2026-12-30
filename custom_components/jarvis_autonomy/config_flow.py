@@ -9,7 +9,7 @@ from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .api import BridgeAuthError, BridgeClient, BridgeError, BridgeVersionError
 from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, DOMAIN
-from .discovery import async_find_app, discovery_data
+from .discovery import DiscoveryLookupError, async_find_app, discovery_data
 
 
 class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -50,8 +50,12 @@ class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
             self._get_reconfigure_entry() if self.source == SOURCE_RECONFIGURE else None)
         errors = {}
         if user_input is not None:
-            found = getattr(self, "_discovered", None) or await async_find_app(
-                self.hass, identity=existing.unique_id if existing else None)
+            try:
+                found = getattr(self, "_discovered", None) or await async_find_app(
+                    self.hass, identity=existing.unique_id if existing else None, report_errors=True)
+            except DiscoveryLookupError as exc:
+                return self.async_show_form(step_id=step_id, data_schema=vol.Schema({}),
+                                            errors={"base": str(exc)})
             if found is None:
                 errors["base"] = "app_not_found"
             else:

@@ -33,7 +33,7 @@ class Settings:
             raise ValueError("Invalid JARVIS_MODE")
         return cls(
             mode=mode,
-            automatic_credentials=mode == "ingress" and bool(os.environ.get("SUPERVISOR_TOKEN")),
+            automatic_credentials=mode == "ingress" and bool(os.environ.get("SUPERVISOR_SOCKET") or os.environ.get("SUPERVISOR_TOKEN")),
             bridge_token=os.environ.get("JARVIS_BRIDGE_TOKEN") or None,
             task_token=os.environ.get("JARVIS_TASK_TOKEN") or None,
             mcp_token=os.environ.get("JARVIS_MCP_TOKEN") or None,

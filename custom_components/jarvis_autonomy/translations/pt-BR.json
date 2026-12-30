@@ -2,27 +2,26 @@
   "config": {
     "step": {
       "user": {
-        "title": "Conectar ao Jarvis Autonomy",
-        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
+        "title": "Conectar ao Jarvis Autonomy"
       },
       "confirm": {
-        "title": "Conectar ao Jarvis Autonomy",
-        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
+        "title": "Conectar ao Jarvis Autonomy"
       },
       "reconfigure": {
-        "title": "Conectar ao Jarvis Autonomy",
-        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
+        "title": "Conectar ao Jarvis Autonomy"
       },
       "reauth_confirm": {
-        "title": "Conectar ao Jarvis Autonomy",
-        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
+        "title": "Conectar ao Jarvis Autonomy"
       }
     },
     "error": {
-      "invalid_auth": "O aplicativo rejeitou o token.",
+      "invalid_auth": "Não foi possível autenticar a conexão interna.",
       "unsupported_version": "O protocolo de conexão é incompatível.",
       "cannot_connect": "Não foi possível conectar ao aplicativo Jarvis.",
-      "app_not_found": "Inicie o aplicativo e tente novamente."
+      "app_not_found": "O Supervisor ainda não encontrou o Jarvis Autonomy. Verifique os logs do aplicativo.",
+      "supervisor_unavailable": "Não foi possível consultar o Supervisor. Verifique os logs do Home Assistant.",
+      "invalid_discovery_data": "O Supervisor retornou dados de conexão inválidos. Atualize o aplicativo e a integração.",
+      "ambiguous_discovery": "Mais de uma conexão Jarvis Autonomy foi encontrada."
     },
     "abort": {
       "already_configured": "Este aplicativo já está configurado.",

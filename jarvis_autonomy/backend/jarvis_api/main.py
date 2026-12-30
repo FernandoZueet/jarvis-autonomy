@@ -1,6 +1,6 @@
 """Application factory and process lifecycle."""
 from contextlib import asynccontextmanager, suppress
-from asyncio import CancelledError, Lock, create_task, to_thread
+from asyncio import CancelledError, Lock, create_task, sleep, to_thread
 from ipaddress import ip_address
 from sqlalchemy import text
 from starlette.routing import Route
@@ -33,9 +33,9 @@ from .mcp_tools.policy import ExposurePolicy
 from .mcp_tools.registry import ToolRegistry
 from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
-from .mcp_tools.discovery import publish_discovery, publish_native_discovery
+from .mcp_tools.discovery import publish_discovery, publish_native_discovery, supervisor_available
 
-VERSION = "0.10.0"
+VERSION = "0.10.1"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
 NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
 
@@ -117,9 +117,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with manager.run():
                 worker = create_task(scheduler.serve(recover=False))
                 news_worker = create_task(news.serve())
-                discovery = create_task(to_thread(publish_discovery, config.data_dir,
-                    config.mcp_token if mcp_configured else None)) if config.mode == "ingress" else None
-                native_discovery = create_task(to_thread(publish_native_discovery, config.data_dir,
+                async def discover(publish, *args):
+                    # Bounded retries let the Supervisor finish bringing the app online.
+                    for delay in (0, 5, 15, 30, 60):
+                        if delay:
+                            await sleep(delay)
+                        if await to_thread(publish, *args):
+                            return
+
+                discovery = create_task(discover(publish_discovery, config.data_dir,
+                    config.mcp_token if mcp_configured else None)) if config.mode == "ingress" and supervisor_available() else None
+                native_discovery = create_task(discover(publish_native_discovery, config.data_dir,
                     config.bridge_token, config.task_token, _app.state.instance_id)) if config.automatic_credentials else None
                 try:
                     yield
@@ -129,10 +137,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     for background in (worker, news_worker):
                         with suppress(CancelledError):
                             await background
-                    if discovery:
-                        await discovery
-                    if native_discovery:
-                        await native_discovery
+                    for discovery_task in (discovery, native_discovery):
+                        if discovery_task:
+                            discovery_task.cancel()
+                            with suppress(CancelledError):
+                                await discovery_task
         finally:
             await to_thread(engine.dispose)
 

@@ -179,3 +179,23 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
                 {"unread": True}, blocking=True, return_response=True)
             self.assertEqual(result, {"articles": []})
             self.assertEqual(parse_qs(urlsplit(client.async_request.call_args.args[1]).query)["unread"], ["true"])
+
+
+class DiscoveryLookupTests(IsolatedAsyncioTestCase):
+    async def test_select_app_legacy_and_modern_names(self):
+        from types import SimpleNamespace
+        from custom_components.jarvis_autonomy.discovery import _select_app, DiscoveryLookupError
+        identity = str(uuid4())
+        config = {"host": INPUT["app_host"], "bridge_token": TOKEN, "task_token": "t"*43,
+                  "instance_id": identity}
+        old = SimpleNamespace(service="jarvis_autonomy", addon="local_jarvis_autonomy", config=config)
+        new = SimpleNamespace(service="jarvis_autonomy", app="local_jarvis_autonomy", config=config)
+        self.assertEqual(_select_app([old,new], None, None), (identity, INPUT))
+        self.assertIsNone(_select_app([old], str(uuid4()), None))
+        malformed = SimpleNamespace(service="jarvis_autonomy", app="bad", config=config)
+        with self.assertRaisesRegex(DiscoveryLookupError, "invalid_discovery_data"):
+            _select_app([malformed], None, None)
+        another = SimpleNamespace(service="jarvis_autonomy", app="12345678_jarvis_autonomy",
+            config={**config, "host":"12345678-jarvis-autonomy", "instance_id": str(uuid4())})
+        with self.assertRaisesRegex(DiscoveryLookupError, "ambiguous_discovery"):
+            _select_app([old, another], None, None)
