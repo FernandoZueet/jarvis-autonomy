@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
+from importlib import import_module
 import logging
 from uuid import UUID
 
@@ -31,12 +33,18 @@ def _select_app(messages, identity, host):
     matches = {}
     invalid = False
     for message in messages:
-        if message.service != DOMAIN:
+        if isinstance(message, Mapping):
+            service = message.get("service")
+            slug = message.get("addon") or message.get("app")
+            config = message.get("config")
+        else:
+            service = getattr(message, "service", None)
+            slug = getattr(message, "addon", None) or getattr(message, "app", None)
+            config = getattr(message, "config", None)
+        if service != DOMAIN:
             continue
         try:
-            # Support the legacy API term "addon" and the renamed "app".
-            slug = getattr(message, "addon", None) or getattr(message, "app", None)
-            candidate_id, data = discovery_data(slug, message.config)
+            candidate_id, data = discovery_data(slug, config)
         except (ValueError, KeyError, TypeError, AttributeError):
             invalid = True
             continue
@@ -56,20 +64,48 @@ def _select_app(messages, identity, host):
     return None
 
 
+def _raw_messages(response):
+    """Accept Supervisor's v1/v2 discovery envelopes without parsing other services."""
+    if not isinstance(response, dict) or response.get("result") != "ok":
+        raise ValueError("Invalid Supervisor response")
+    data = response.get("data")
+    messages = data.get("discovery") if isinstance(data, dict) else data
+    if not isinstance(messages, list):
+        raise ValueError("Invalid discovery collection")
+    return messages
+
+
+async def _async_list_messages(hass):
+    """Use HA's own authenticated transport, without copying Core credentials."""
+    handler = import_module("homeassistant.components.hassio.handler")
+    # Modern Supervisor uses the same managed connection for both clients.
+    # Raw discovery avoids validation failures caused by unrelated app records.
+    passthrough = getattr(handler, "get_supervisor_passthrough_client", None)
+    try:
+        async with asyncio.timeout(5):
+            if passthrough is not None:
+                client = passthrough(hass)
+            else:
+                # Older Core versions keep the HassIO handler in hass.data.
+                client = hass.data.get(getattr(handler, "DATA_COMPONENT", "hassio"))
+            if client is not None:
+                response = await client.send_command("/discovery", method="get", timeout=5)
+                return _raw_messages(response)
+    except Exception as exc:
+        # This boundary handles Supervisor/library/version failures only.
+        # Never log response bodies, exception messages or credentials.
+        _LOGGER.warning("Jarvis discovery: Supervisor passthrough failed (%s)", type(exc).__name__)
+
+    # Keep the typed client as a compatibility path if passthrough is absent.
+    async with asyncio.timeout(5):
+        return await handler.get_supervisor_client(hass).discovery.list()
+
+
 async def async_find_app(hass, *, identity: str | None = None, host: str | None = None,
                          report_errors: bool = False):
-    """Query only the authenticated, Home Assistant-managed Supervisor client."""
+    """Query only authenticated, Home Assistant-managed Supervisor discovery."""
     try:
-        from aiohasupervisor import SupervisorError
-        from homeassistant.components.hassio.handler import get_supervisor_client
-    except ImportError:
-        _LOGGER.warning("Jarvis discovery: Supervisor client unavailable")
-        if report_errors:
-            raise DiscoveryLookupError("supervisor_unavailable") from None
-        return None
-    try:
-        async with asyncio.timeout(10):
-            messages = await get_supervisor_client(hass).discovery.list()
+        messages = await _async_list_messages(hass)
         result = _select_app(messages, identity, host)
         if result is None and report_errors:
             _LOGGER.warning("Jarvis discovery: no matching app published by Supervisor")
@@ -78,7 +114,9 @@ async def async_find_app(hass, *, identity: str | None = None, host: str | None 
         _LOGGER.warning("Jarvis discovery: %s", exc)
         if report_errors:
             raise
-    except (SupervisorError, KeyError, RuntimeError, OSError, TimeoutError) as exc:
+    except Exception as exc:
+        # Supervisor versions use different exception types. Keep the config flow
+        # recoverable and log the safe class name, never the exception payload.
         _LOGGER.warning("Jarvis discovery: Supervisor lookup failed (%s)", type(exc).__name__)
         if report_errors:
             raise DiscoveryLookupError("supervisor_unavailable") from None

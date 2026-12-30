@@ -35,6 +35,9 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
         self.flow.context = {"source": SOURCE_USER}
         self.flow.flow_id = "test-flow"
         self.status = BridgeStatus(str(uuid4()), "0.2.0", 1)
+        supervisor = patch("custom_components.jarvis_autonomy.config_flow.is_hassio", return_value=True)
+        self.supervisor = supervisor.start()
+        self.addCleanup(supervisor.stop)
 
     async def test_form_and_success(self) -> None:
         form = await self.flow.async_step_user()
@@ -46,6 +49,44 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
         self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
         self.assertEqual(result["data"], INPUT)
         self.assertEqual(self.flow.context["unique_id"], self.status.instance_id)
+
+    async def test_standalone_manual_flow(self):
+        self.supervisor.return_value = False
+        form = await self.flow.async_step_user()
+        self.assertEqual(form["step_id"], "manual")
+        self.assertEqual({str(key) for key in form["data_schema"].schema}, set(INPUT))
+        data = {**INPUT, "app_host": "http://jarvis-autonomy:8099"}
+        with patch("custom_components.jarvis_autonomy.config_flow.async_find_app") as discovery, patch(
+            "custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
+            "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", return_value=self.status
+        ), patch("custom_components.jarvis_autonomy.api.TaskBridgeClient.async_request", return_value={}) as native:
+            result = await self.flow.async_step_manual(data)
+            self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+            self.assertEqual(result["data"], {**data, "manual_connection": True})
+            native.assert_awaited_once_with("GET", "stats")
+            discovery.assert_not_awaited()
+
+    async def test_standalone_rejects_invalid_connection(self):
+        self.supervisor.return_value = False
+        for data in ({**INPUT, "app_host": "http://user:pass@jarvis:8099"},
+                     {**INPUT, "app_host": "http://jarvis:8099", "task_token": TOKEN}):
+            result = await self.flow.async_step_manual(data)
+            self.assertEqual(result["errors"]["base"], "invalid_manual_connection")
+        with patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
+            "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", return_value=self.status
+        ), patch("custom_components.jarvis_autonomy.api.TaskBridgeClient.async_request", side_effect=BridgeAuthError()):
+            result = await self.flow.async_step_manual({**INPUT, "app_host": "http://jarvis:8099"})
+            self.assertEqual(result["errors"]["base"], "invalid_auth")
+
+    async def test_standalone_url_validation(self):
+        from custom_components.jarvis_autonomy.api import normalize_manual_url, bridge_origin
+        self.assertEqual(normalize_manual_url("jarvis-autonomy"), "http://jarvis-autonomy:8099")
+        self.assertEqual(normalize_manual_url("http://192.168.1.10:8099/"), "http://192.168.1.10:8099")
+        self.assertEqual(normalize_manual_url("https://jarvis.example.com"), "https://jarvis.example.com")
+        self.assertEqual(bridge_origin(INPUT["app_host"]), "http://local-jarvis-autonomy:8099")
+        for url in ("ftp://host", "http://a/path", "http://a?secret=x", "http://a:0", "http://8.8.8.8", "http://a#"):
+            with self.assertRaises(ValueError):
+                normalize_manual_url(url)
 
     async def test_single_instance(self) -> None:
         with patch.object(JarvisConfigFlow, "_async_current_entries", return_value=[object()]):
@@ -199,3 +240,19 @@ class DiscoveryLookupTests(IsolatedAsyncioTestCase):
             config={**config, "host":"12345678-jarvis-autonomy", "instance_id": str(uuid4())})
         with self.assertRaisesRegex(DiscoveryLookupError, "ambiguous_discovery"):
             _select_app([old, another], None, None)
+
+    async def test_passthrough_discovery_without_typed_model(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock
+        from custom_components.jarvis_autonomy.discovery import async_find_app
+        identity = str(uuid4())
+        config = {"host": INPUT["app_host"], "bridge_token": TOKEN, "task_token": "t"*43,
+                  "instance_id": identity}
+        raw = {"result": "ok", "data": {"discovery": [
+            {"service": "unrelated", "config": None},
+            {"service": "jarvis_autonomy", "app": "local_jarvis_autonomy", "config": config}]}}
+        client = SimpleNamespace(send_command=AsyncMock(return_value=raw))
+        handler = SimpleNamespace(get_supervisor_passthrough_client=MagicMock(return_value=client))
+        with patch("custom_components.jarvis_autonomy.discovery.import_module", return_value=handler):
+            self.assertEqual(await async_find_app(object(), report_errors=True), (identity, INPUT))
+            client.send_command.assert_awaited_once_with("/discovery", method="get", timeout=5)

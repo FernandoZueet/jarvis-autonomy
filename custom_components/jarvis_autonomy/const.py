@@ -2,6 +2,7 @@
 
 DOMAIN = "jarvis_autonomy"
 CONF_APP_HOST = "app_host"
+CONF_MANUAL_CONNECTION = "manual_connection"
 CONF_BRIDGE_TOKEN = "bridge_token"
 DEFAULT_APP_HOST = "local-jarvis-autonomy"
 BRIDGE_PORT = 8099

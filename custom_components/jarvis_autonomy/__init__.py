@@ -7,7 +7,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
 
 from .api import BridgeClient, TaskBridgeClient
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_AI_TASK_ENTITY, CONF_ALLOWED_EVENT_ENTITIES, DOMAIN
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_MANUAL_CONNECTION, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_AI_TASK_ENTITY, CONF_ALLOWED_EVENT_ENTITIES, DOMAIN
 from .dispatch import PromptWorker
 from .discovery import async_find_app
 from .events import EventForwarder
@@ -31,7 +31,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
         return False
     # Existing 0.9 entries receive current credentials automatically on reload;
     # keep the original options until their non-secret settings have been migrated.
-    found = await async_find_app(hass, identity=entry.unique_id)
+    found = None if entry.data.get(CONF_MANUAL_CONNECTION) else await async_find_app(hass, identity=entry.unique_id)
     if found and found[1] != dict(entry.data):
         hass.config_entries.async_update_entry(entry, data=found[1])
     client = BridgeClient(

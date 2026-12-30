@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from urllib.parse import urlsplit
+from ipaddress import ip_address
 import json
 import re
 from uuid import UUID
@@ -69,6 +71,42 @@ def normalize_host(host: str) -> str:
     return result
 
 
+def normalize_manual_url(value: str) -> str:
+    """Validate an administrator-supplied standalone HTTP(S) origin."""
+    value = value.strip()
+    if not value or any(ord(char) <= 32 or ord(char) >= 127 for char in value):
+        raise ValueError("Invalid app URL")
+    implicit = "://" not in value
+    parsed = urlsplit("http://" + value if implicit else value)
+    host = parsed.hostname
+    port = parsed.port
+    if (parsed.scheme not in ("http", "https") or not host
+            or parsed.username is not None or parsed.password is not None
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment
+            or "?" in value or "#" in value or "\\" in value or port == 0):
+        raise ValueError("Enter an HTTP(S) app origin without credentials or path")
+    try:
+        address = ip_address(host)
+    except ValueError:
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", host) or ".." in host:
+            raise ValueError("Invalid app hostname") from None
+    else:
+        if parsed.scheme == "http" and address.is_global:
+            raise ValueError("Use HTTPS for public IP addresses")
+        if address.version == 6:
+            host = f"[{host}]"
+    if implicit and port is None:
+        port = BRIDGE_PORT
+    return f"{parsed.scheme}://{host}" + (f":{port}" if port is not None else "")
+
+
+def bridge_origin(host: str) -> str:
+    """Keep Supervisor host validation separate from explicitly configured URLs."""
+    if host.startswith(("http://", "https://")):
+        return normalize_manual_url(host)
+    return f"http://{normalize_host(host)}:{BRIDGE_PORT}"
+
+
 def validate_token(token: str) -> str:
     """Accept only URL-safe, high-length bridge tokens."""
     if not _TOKEN.fullmatch(token):
@@ -81,7 +119,7 @@ class BridgeClient:
 
     def __init__(self, session: ClientSession, host: str, token: str) -> None:
         self._session = session
-        self._url = f"http://{normalize_host(host)}:{BRIDGE_PORT}/api/v1/bridge/status"
+        self._url = f"{bridge_origin(host)}/api/v1/bridge/status"
         self._token = validate_token(token)
 
     async def async_get_status(self) -> BridgeStatus:
@@ -125,7 +163,7 @@ class TaskBridgeClient:
 
     def __init__(self, session: ClientSession, host: str, token: str, instance_id: str) -> None:
         self._session = session
-        self._base = f"http://{normalize_host(host)}:{BRIDGE_PORT}/api/v1/bridge/"
+        self._base = f"{bridge_origin(host)}/api/v1/bridge/"
         self._token = validate_token(token)
         self._instance_id = str(UUID(instance_id))
 

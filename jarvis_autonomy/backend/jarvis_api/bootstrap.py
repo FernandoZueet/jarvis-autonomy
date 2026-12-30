@@ -12,6 +12,8 @@ def main() -> None:
     options = json.loads(options_path.read_text(encoding="utf-8")) if options_path.exists() else {}
     env = os.environ.copy()
     for option, variable in (("bridge_token", "JARVIS_BRIDGE_TOKEN"), ("task_token", "JARVIS_TASK_TOKEN"), ("mcp_token", "JARVIS_MCP_TOKEN")):
+        if option not in options:
+            continue  # Standalone Docker uses environment variables.
         token = options.get(option)
         if token is not None and not isinstance(token, str):
             raise SystemExit("Invalid token configuration.")
@@ -22,11 +24,13 @@ def main() -> None:
     allow_prompts = options.get("mcp_allow_prompts", False)
     if not isinstance(allow_prompts, bool):
         raise SystemExit("Invalid MCP prompt setting.")
-    env["JARVIS_MCP_ALLOW_PROMPTS"] = "true" if allow_prompts else "false"
+    if "mcp_allow_prompts" in options:
+        env["JARVIS_MCP_ALLOW_PROMPTS"] = "true" if allow_prompts else "false"
     limit = options.get("daily_ai_limit", 100)
     if type(limit) is not int or not 0 <= limit <= 1000:
         raise SystemExit("Invalid daily AI dispatch limit.")
-    env["JARVIS_DAILY_AI_LIMIT"] = str(limit)
+    if "daily_ai_limit" in options:
+        env["JARVIS_DAILY_AI_LIMIT"] = str(limit)
     os.execvpe("gosu", ["gosu", "jarvis", *sys.argv[1:]], env)
 
 

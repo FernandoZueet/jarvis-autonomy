@@ -1,7 +1,7 @@
 # Jarvis Autonomy
 
 Manage schedules, named prompts, memory, news and MCP tools through Home
-Assistant Ingress. Update both the app and the custom integration to 0.11.0.
+Assistant Ingress. Update both the app and the custom integration to 0.11.1.
 
 1. Start the app. It creates distinct private connection credentials and
    publishes them through authenticated Supervisor discovery.
@@ -16,7 +16,7 @@ Assistant Ingress. Update both the app and the custom integration to 0.11.0.
    grant MCP prompt execution when desired. Confirm the discovered MCP client
    and expose its tools to your conversation agent.
 
-No manual credentials are required. Internal credentials remain private and
+No manual credentials are required when using Supervisor. Home Assistant Container installations use manual configuration with the app URL and two app-specific environment credentials (`JARVIS_BRIDGE_TOKEN` and `JARVIS_TASK_TOKEN`). Internal credentials remain private and
 must not be logged or exposed outside the Home Assistant network. Ingress is
 a shared authenticated administrative workspace, not independent role-based access.
 

@@ -2,16 +2,56 @@
   "config": {
     "step": {
       "user": {
-        "title": "Conectar ao Jarvis Autonomy"
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Inicie o aplicativo Jarvis Autonomy."
       },
       "confirm": {
-        "title": "Conectar ao Jarvis Autonomy"
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Inicie o aplicativo Jarvis Autonomy."
       },
       "reconfigure": {
-        "title": "Conectar ao Jarvis Autonomy"
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Inicie o aplicativo Jarvis Autonomy."
       },
       "reauth_confirm": {
-        "title": "Conectar ao Jarvis Autonomy"
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Inicie o aplicativo Jarvis Autonomy."
+      },
+      "manual": {
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Informe o endereço e as credenciais do aplicativo Jarvis Autonomy.",
+        "data": {
+          "app_host": "Endereço do aplicativo",
+          "bridge_token": "Token de status",
+          "task_token": "Token de integração"
+        },
+        "data_description": {
+          "app_host": "Exemplo: http://jarvis-autonomy:8099"
+        }
+      },
+      "manual_reconfigure": {
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Informe o endereço e as credenciais do aplicativo Jarvis Autonomy.",
+        "data": {
+          "app_host": "Endereço do aplicativo",
+          "bridge_token": "Token de status",
+          "task_token": "Token de integração"
+        },
+        "data_description": {
+          "app_host": "Exemplo: http://jarvis-autonomy:8099"
+        }
+      },
+      "manual_reauth": {
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Informe o endereço e as credenciais do aplicativo Jarvis Autonomy.",
+        "data": {
+          "app_host": "Endereço do aplicativo",
+          "bridge_token": "Token de status",
+          "task_token": "Token de integração"
+        },
+        "data_description": {
+          "app_host": "Exemplo: http://jarvis-autonomy:8099"
+        }
       }
     },
     "error": {
@@ -21,7 +61,8 @@
       "app_not_found": "O Supervisor ainda não encontrou o Jarvis Autonomy. Verifique os logs do aplicativo.",
       "supervisor_unavailable": "Não foi possível consultar o Supervisor. Verifique os logs do Home Assistant.",
       "invalid_discovery_data": "O Supervisor retornou dados de conexão inválidos. Atualize o aplicativo e a integração.",
-      "ambiguous_discovery": "Mais de uma conexão Jarvis Autonomy foi encontrada."
+      "ambiguous_discovery": "Mais de uma conexão Jarvis Autonomy foi encontrada.",
+      "invalid_manual_connection": "Informe um endereço HTTP(S) válido e dois tokens distintos válidos."
     },
     "abort": {
       "already_configured": "Este aplicativo já está configurado.",
