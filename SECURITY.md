@@ -1,0 +1,22 @@
+# Security
+
+The foundation is under development and has not received a security audit.
+Do not expose it directly to the internet or deploy it as a production service.
+
+- Keep Home Assistant protection mode and AppArmor enabled.
+- Do not grant host networking, Docker socket, or full host access.
+- Ingress is the only planned public panel entry point; development must bind to loopback.
+- Do not accept forwarded IP or identity headers from untrusted direct clients.
+- Never put credentials in source, feed URLs, logs, diagnostics or prompts.
+- Future MCP endpoints must use an authenticated transport and enforce permissions
+  for discovery and invocation, including when tools have been disabled.
+- External feeds require SSRF protections for resolved addresses and redirects,
+  size and timeout limits, sanitization and safe parsing.
+- Treat imported news, external messages, memory and templates as separate trust
+  domains; do not treat untrusted content as instructions.
+- Sensitive actions need explicit policy checks and approval.
+- Dependabot, dependency scanning and image scanning are planned before release.
+- Back up the database using a WAL-consistent method and test restoration.
+
+Report suspected vulnerabilities privately to the future repository maintainer.
+A published contact and supported versions will be established before release.
