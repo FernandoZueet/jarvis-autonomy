@@ -19,10 +19,10 @@ def main() -> None:
             env[variable] = token
         else:
             env.pop(variable, None)
-    scripts = options.get("mcp_allowed_scripts", [])
-    if not isinstance(scripts, list) or any(not isinstance(item, str) for item in scripts):
-        raise SystemExit("Invalid MCP scripts configuration.")
-    env["JARVIS_MCP_ALLOWED_SCRIPTS"] = json.dumps(scripts)
+    allow_prompts = options.get("mcp_allow_prompts", False)
+    if not isinstance(allow_prompts, bool):
+        raise SystemExit("Invalid MCP prompt setting.")
+    env["JARVIS_MCP_ALLOW_PROMPTS"] = "true" if allow_prompts else "false"
     os.execvpe("gosu", ["gosu", "jarvis", *sys.argv[1:]], env)
 
 

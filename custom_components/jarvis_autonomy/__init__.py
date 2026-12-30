@@ -7,8 +7,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
 
 from .api import BridgeClient, TaskBridgeClient
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_ALLOWED_SCRIPTS, DOMAIN
-from .dispatch import ScriptWorker, valid_script
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, DOMAIN
+from .dispatch import PromptWorker, valid_agent
 from .coordinator import JarvisConfigEntry, JarvisCoordinator
 from .services import async_setup_services
 
@@ -24,6 +24,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bool:
     """Connect the integration and forward its platforms."""
+    entries = [item for item in hass.config_entries.async_entries(DOMAIN) if item.disabled_by is None]
+    if entries and entries[0].entry_id != entry.entry_id:
+        return False
     client = BridgeClient(
         async_get_clientsession(hass),
         entry.data[CONF_APP_HOST],
@@ -37,11 +40,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
     if token:
         coordinator.task_client = TaskBridgeClient(async_get_clientsession(hass),
             entry.data[CONF_APP_HOST], token, entry.unique_id)
-        coordinator.allowed_scripts = frozenset(script for script in entry.options.get(
-            CONF_ALLOWED_SCRIPTS, []) if valid_script(script))
-        if coordinator.allowed_scripts:
-            worker = ScriptWorker(hass, coordinator.task_client, coordinator.allowed_scripts)
-            entry.async_create_background_task(hass, worker.async_run(), "Jarvis script dispatch")
+        agent = entry.options.get(CONF_CONVERSATION_AGENT)
+        if valid_agent(agent):
+            coordinator.conversation_agent = agent
+        worker = PromptWorker(hass, coordinator.task_client, agent, entry.options.get(CONF_ALLOWED_TARGETS, []),
+                              entry.options.get(CONF_BLOCK_SENSOR))
+        entry.async_create_background_task(hass, worker.async_run(), "Jarvis prompt dispatch")
     return True
 
 

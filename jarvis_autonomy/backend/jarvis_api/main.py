@@ -14,7 +14,7 @@ from .database import initialize_database, make_engine
 from .settings import Settings
 from .panel import SUPERVISOR_INGRESS, PanelActor, _resolve_user
 from .tasks.routes import router as tasks_router, read_json
-from .tasks.dispatch import SCRIPT_HANDLER, DispatchResult, ScriptDispatch
+from .tasks.dispatch import PROMPT_HANDLER, DispatchResult, PromptDispatch, TargetInventory
 from .tasks.scheduler import TaskScheduler
 from .tasks.service import TaskService, TEST_HANDLER, record_execution
 from .tasks.store import TaskConflict, TaskNotFound, TaskStore
@@ -24,7 +24,7 @@ from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
 from .mcp_tools.discovery import publish_discovery
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
 NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch")
 
@@ -38,8 +38,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _app.state.engine = engine
         try:
             store = await to_thread(TaskStore, engine)
-            dispatch = ScriptDispatch(config.task_token is not None)
+            dispatch = PromptDispatch(config.task_token is not None)
             _app.state.dispatch = dispatch
+            _app.state.target_inventory = (0.0, TargetInventory())
             def resolve_mcp():
                 with engine.connect() as conn:
                     row = conn.execute(text("SELECT id, enabled FROM users WHERE external_subject='mcp:tasks'")).first()
@@ -50,17 +51,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return None, False
             mcp_id, mcp_configured = await to_thread(resolve_mcp)
 
-            async def execute_script(task, run):
+            async def execute_prompt(task, run):
                 if mcp_id is not None and task.owner_id == mcp_id:
-                    if not mcp_configured or task.definition.payload.get("script") not in config.mcp_allowed_scripts:
-                        raise TaskConflict("MCP script authorization revoked")
-                await dispatch.execute(task, run)
+                    if not mcp_configured or not config.mcp_allow_prompts:
+                        raise TaskConflict("MCP prompt authorization revoked")
+                return await dispatch.execute(task, run)
 
-            scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution, SCRIPT_HANDLER: execute_script})
+            scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution, PROMPT_HANDLER: execute_prompt})
             await to_thread(store.recover, scheduler.now())
             _app.state.task_service = TaskService(store, scheduler)
             registry = ToolRegistry(ExposurePolicy(engine), _app.state.task_service,
-                PanelActor(mcp_id or "", can_manage_scripts=True), config.mcp_allowed_scripts, mcp_configured)
+                PanelActor(mcp_id or ""), config.mcp_allow_prompts, mcp_configured)
             _app.state.mcp_registry = registry
             manager = make_manager(registry, VERSION)
             _app.state.mcp_manager = manager
@@ -125,7 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "version": VERSION, "phase": "mcp-tasks"}
+        return {"status": "ok", "version": VERSION, "phase": "prompt-tasks"}
 
     @app.get(BRIDGE_STATUS_PATH)
     async def bridge_status() -> dict[str, str | int]:
@@ -148,6 +149,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.router.routes.append(Route("/mcp", MCPTransport(), methods=["POST", "GET", "DELETE"]))
     app.include_router(tasks_router, prefix="/api/v1/tasks")
     app.include_router(tasks_router, prefix="/api/v1/bridge/tasks")
+
+    @app.put("/api/v1/bridge/dispatch/targets", status_code=204)
+    async def update_targets(request: Request):
+        import time
+        inventory = await read_json(request, TargetInventory)
+        app.state.target_inventory = (time.monotonic(), inventory)
+        return Response(status_code=204)
 
     @app.post("/api/v1/bridge/dispatch/next")
     async def next_dispatch():

@@ -6,7 +6,6 @@ from uuid import UUID
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_CONFIG_ENTRY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
@@ -16,7 +15,7 @@ from .api import BridgeError
 from .const import DOMAIN
 
 GET_STATUS = "get_status"
-ENTRY = {vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
+ENTRY = {}
 
 
 def _task_id(value: str) -> str:
@@ -30,7 +29,9 @@ DEFINITION = {
     vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=120)),
     vol.Required("schedule"): dict,
     vol.Optional("misfire", default="skip"): vol.In(("skip", "run_once")),
-    vol.Optional("script"): cv.entity_id,
+    vol.Optional("prompt"): vol.All(cv.string, vol.Length(min=1, max=3000)),
+    vol.Optional("target"): cv.entity_id,
+    vol.Optional("message"): vol.All(cv.string, vol.Length(min=1, max=1000)),
 }
 ID = {vol.Required("task_id"): _task_id}
 
@@ -40,10 +41,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
     """Register once even if no app has been configured."""
 
     def coordinator(call):
-        entry = hass.config_entries.async_get_entry(call.data[ATTR_CONFIG_ENTRY_ID])
-        if entry is None or entry.domain != DOMAIN or entry.state != ConfigEntryState.LOADED:
-            raise ServiceValidationError("Select a loaded Jarvis Autonomy configuration.")
-        return entry.runtime_data
+        entries = [entry for entry in hass.config_entries.async_entries(DOMAIN) if entry.state == ConfigEntryState.LOADED]
+        if len(entries) != 1:
+            raise ServiceValidationError("Exactly one loaded Jarvis Autonomy configuration is required.")
+        return entries[0].runtime_data
 
     async def async_get_status(call: ServiceCall) -> ServiceResponse:
         co = coordinator(call)
@@ -62,10 +63,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 raise ServiceValidationError("Configure the separate task token in integration options.")
             body = None
             if definition:
-                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "script") if key in call.data}
-                script = body.get("script")
-                if script is not None and script not in co.allowed_scripts:
-                    raise ServiceValidationError("Select a script approved in integration options.")
+                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "prompt", "target", "message") if key in call.data}
             elif enabled:
                 body = {"enabled": call.data["enabled"]}
             path = path_template.format(**call.data)

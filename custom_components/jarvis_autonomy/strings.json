@@ -36,7 +36,8 @@
       "already_configured": "This app is already configured.",
       "unique_id_mismatch": "The application identity does not match.",
       "reconfigure_successful": "Connection settings updated.",
-      "reauth_successful": "Authentication updated."
+      "reauth_successful": "Authentication updated.",
+      "single_instance_allowed": "Only one instance is allowed."
     }
   },
   "entity": {
@@ -49,22 +50,12 @@
   "services": {
     "get_status": {
       "name": "Get status",
-      "description": "Return the most recently observed status of the app.",
-      "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        }
-      }
+      "description": "Return the most recently observed status of the app."
     },
     "create_task": {
       "name": "Create task",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "name": {
           "name": "Name"
         },
@@ -74,8 +65,14 @@
         "misfire": {
           "name": "Missed execution policy"
         },
-        "script": {
-          "name": "Approved script (optional)"
+        "prompt": {
+          "name": "Text prompt"
+        },
+        "target": {
+          "name": "Destination"
+        },
+        "message": {
+          "name": "Opening message"
         }
       }
     },
@@ -83,10 +80,6 @@
       "name": "Update task",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "task_id": {
           "name": "Task ID"
         },
@@ -99,8 +92,14 @@
         "misfire": {
           "name": "Missed execution policy"
         },
-        "script": {
-          "name": "Approved script (optional)"
+        "prompt": {
+          "name": "Text prompt"
+        },
+        "target": {
+          "name": "Destination"
+        },
+        "message": {
+          "name": "Opening message"
         }
       }
     },
@@ -108,10 +107,6 @@
       "name": "Set task enabled",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "task_id": {
           "name": "Task ID"
         },
@@ -124,10 +119,6 @@
       "name": "Delete task",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "task_id": {
           "name": "Task ID"
         }
@@ -137,10 +128,6 @@
       "name": "Run task",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "task_id": {
           "name": "Task ID"
         }
@@ -150,10 +137,6 @@
       "name": "Get task",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "task_id": {
           "name": "Task ID"
         }
@@ -163,10 +146,6 @@
       "name": "List tasks",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "limit": {
           "name": "Limit"
         },
@@ -179,10 +158,6 @@
       "name": "Get task history",
       "description": "Manage Jarvis Autonomy tasks.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuration",
-          "description": "Select a loaded Jarvis Autonomy configuration."
-        },
         "task_id": {
           "name": "Task ID"
         },
@@ -199,15 +174,17 @@
     "step": {
       "init": {
         "title": "Native tasks",
-        "description": "Use a separate task token and select approved scripts. Leave empty to disable.",
+        "description": "Select the default agent and allowed task destinations.",
         "data": {
           "task_token": "Task token",
-          "allowed_scripts": "Approved scripts"
+          "conversation_agent": "Conversation agent",
+          "allowed_targets": "Allowed destinations",
+          "block_sensor": "Voice conversation block sensor (on blocks)"
         }
       }
     },
     "error": {
-      "invalid_task_options": "Invalid token or script selection.",
+      "invalid_task_options": "Invalid token or conversation agent selection.",
       "invalid_task_connection": "Unable to authorize the task token."
     }
   }

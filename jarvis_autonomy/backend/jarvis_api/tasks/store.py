@@ -105,6 +105,8 @@ class TaskStore:
         with self._write() as conn:
             task = self._get(conn, task_id)
             self._assert_idle(conn, task_id)
+            if task.enabled and task.definition.handler != definition.handler:
+                raise TaskConflict("Disable the task before changing its action")
             # Preserve the pending occurrence when editing non-schedule fields.
             next_run = (task.next_run if task.definition.schedule == definition.schedule
                         else self._next(definition, now, task.enabled))
@@ -118,6 +120,8 @@ class TaskStore:
                     *, actor_id: str | None = None) -> Task:
         with self._write() as conn:
             task = self._get(conn, task_id)
+            if enabled and task.definition.handler == "ha.script":
+                raise TaskConflict("Legacy script tasks must be converted to prompts")
             if task.enabled == enabled:
                 return task
             next_run = self._next(task.definition, now, True) if enabled else None
@@ -188,13 +192,13 @@ class TaskStore:
             self._prune(conn, task.id)
             return task, Run.model_validate(values)
 
-    def finish(self, run_id: str, now: int, status: str, detail: str | None = None) -> None:
+    def finish(self, run_id: str, now: int, status: str, detail: str | None = None, output: str | None = None) -> None:
         if status not in {"succeeded", "failed", "interrupted", "timed_out"}:
             raise ValueError("Invalid completion status")
         with self._write() as conn:
             result = conn.execute(update(self.runs).where(
                 self.runs.c.id == run_id, self.runs.c.status == "running").values(
-                status=status, finished_at=now, detail=detail))
+                status=status, finished_at=now, detail=detail, output=output[:4000] if output else None))
             if result.rowcount != 1:
                 raise TaskConflict("Run is no longer active")
             task_id = conn.execute(select(self.runs.c.task_id).where(self.runs.c.id == run_id)).scalar_one()

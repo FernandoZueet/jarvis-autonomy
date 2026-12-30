@@ -13,14 +13,17 @@ audit and recovery mechanisms have been tested.
    translations, hassfest and HACS workflows; test on real HA OS before publishing.
 3. **Tasks:** internal time-trigger scheduler and recovery foundation (implemented),
    authenticated task management API and React UI in test mode (implemented),
-   native task actions and approved-script execution (implemented), MCP task tools and exposure switches (implemented), then HA event triggers, arbitrary action policy,
-   conditions, history, recovery, per-agent limits and AI execution.
+   single-instance native actions, scheduled text prompts and opt-in satellite
+   start-conversation dispatch with blocking sensor (implemented), MCP
+   task tools and exposure switches (implemented), then HA event triggers,
+   conditions, per-agent limits and AI Task support.
 4. **Memory:** persistent CRUD, provenance, expiration, indexed text search.
 5. **News:** RSS/Atom ingestion, per-feed interval, safe HTTP, deduplication and
    retention; then favorites and OPML. Untrusted feed content cannot instruct tools.
 6. **Prompts:** named templates, preview, revision history, bounded composition,
-   restricted editing and integration with HA rendering.
-7. **Assist and MCP controls:** dynamic entity selectors, satellite support,
+   restricted editing and integration with HA rendering. Add prompt_slug as a
+   schedule source, resolving the named template through the shared execution path.
+7. **Assist and MCP controls:** dynamic default entity selectors, richer satellite support,
    per-tool and per-module exposure toggle, backend enforcement, proactive
    conversation blocking conditions and rate limits. MCP authentication and
    authorization must precede exposure of any domain tool.

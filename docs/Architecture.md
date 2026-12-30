@@ -7,7 +7,7 @@ Home Assistant custom integration. Serve the compiled React UI through Ingress
 and keep the backend in the same container. No Redis, standalone vector database,
 Node runtime in production, or additional LLM process is planned for the base system.
 
-The companion integration will use Home Assistant's configuration entries,
+The single companion integration will use Home Assistant's configuration entries,
 shared HTTP session, asynchronous networking, reload/unload lifecycle, translated
 actions, diagnostics and repair flows. The integration will not open the app's
 database. All frontend, MCP and native action requests use shared application
@@ -68,16 +68,16 @@ and memory contents as data, not executable Jinja or system instructions.
 Ingress authenticates the panel through Home Assistant and is limited to the
 Supervisor proxy. Other MCP and native-action APIs will require explicit
 authentication, not trust merely because a request is on a local network.
-The development bridge implements an optional administrator-configured Bearer token for read-only status. A distinct opt-in task token permits native management and one-time approved-script handoffs. It is bound to the installation identity. The HA integration performs script allowlist checks at execution. Do not use the highly privileged Supervisor Core API token by
+The development bridge implements an optional administrator-configured Bearer token for read-only status. A distinct opt-in task token permits native management and one-time prompt handoffs. It is bound to the installation identity. The HA integration calls only the explicitly selected default or permitted conversation agent/satellite. A satellite uses its own pipeline. An optional binary sensor blocks proactive voice conversations. The agent tool permissions determine its effective authority. Do not use the highly privileged Supervisor Core API token by
 default without assessing whether a narrower adapter is possible.
 
 The initial database reserves users, roles, permissions, relationships, key
 digests and audit records; it creates no login credentials or default privileged
-user. The test-mode panel maps trusted HA user IDs to local users and records
+user. The shared Ingress panel maps trusted HA user IDs to local users and records
 owner, creator and updater references plus accepted mutation audits. It does not
 grant roles or implement per-resource authorization. See the task scheduler
-guide for the current shared test-workspace policy. Future real effects require
-a stronger policy.
+guide for the current shared-workspace policy. Configuring a conversation agent opts into real
+effects for this workspace. Fine-grained user/agent permissions remain planned.
 All mutation paths must pass the same authorization policy. A disabled MCP module
 or tool is removed from discovery and enforced at execution time for cached
 clients as well. Internal module availability is separate from tool exposure.

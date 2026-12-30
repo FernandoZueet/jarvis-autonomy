@@ -1,12 +1,12 @@
 # MCP task tools
 
-App 0.6.0 introduces a stateless Streamable HTTP MCP server using the official
-Python SDK. The existing 0.5.0 companion integration is unchanged. No new
+App 0.6.0 introduced a stateless Streamable HTTP MCP server using the official
+Python SDK. App and companion integration 0.7.0 support scheduled text prompts. No new
 container, host port, OAuth server or broad Supervisor API access is required.
 
 ## Setup
 
-1. Update the app to 0.6.0. Generate a new dedicated token on your computer:
+1. Update both components to 0.7.0. Generate a new dedicated token on your computer:
    `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
 2. Set `mcp_token` in app Configuration; it must differ from `bridge_token`
    and `task_token`. Restart the app.
@@ -48,30 +48,29 @@ MCP has its own service principal and can manage only tasks it owns, not
 existing manually created or native-owned tasks. The authenticated Ingress
 panel is a shared workspace; access to its policy settings follows the current
 Ingress identity policy, not a full role-based authorization system. The app
-administrator controls the maximum script authority through app configuration.
+administrator controls the prompt capability through app configuration.
 
 ## Real execution
 
-By default, MCP can create only record-only test tasks. To allow actual
-scripts, explicitly add exact `script.*` entity IDs to `mcp_allowed_scripts`
-in the app configuration and approve those same scripts in the Jarvis
-integration's options (see [Native Tasks](Native-Tasks.md)). The app must
-also have the native task token configured. MCP can ask to create a disabled
-script task and enable it separately, but cannot pass arbitrary services or
-script variables. Choose only harmless, narrowly scoped scripts.
+By default, MCP can create only record-only test tasks. Set
+`mcp_allow_prompts: true` in app Configuration and configure the task token
+and conversation agent (see [Native Tasks](Native-Tasks.md)) to allow
+MCP-created prompt tasks. The agent's own tool permissions determine which
+effects may occur. New tasks are disabled until explicitly enabled.
 
-Script permission is checked at creation and each execution, including
-future scheduled occurrences. Removing the MCP token or a script from the
-app list blocks subsequent MCP-owned script executions; the HA integration
-also independently checks its own approved list. Already started external
-effects cannot necessarily be canceled. Turning off discovery toggles alone
-does not stop existing tasks; use task disable or revoke script permission.
+Prompt permission is checked at creation and each dispatch. Removing the
+MCP token or switching off `mcp_allow_prompts` blocks subsequent MCP-owned
+prompt dispatches. Already started effects cannot necessarily be canceled.
+Turning off discovery toggles alone does not stop existing tasks; disable
+the task or revoke prompt permission.
 
 Task fields for MCP are flat for compatibility with HA's schema converter:
 `name`, `schedule_kind` (once, interval, cron), the corresponding
 `at` (timezone-aware ISO datetime), `interval_seconds` or
 `cron_expression`, optional `timezone` (UTC default), `misfire`,
-and optional `script`. Only one schedule parameter may be supplied.
+and optional `prompt`, `target` (allowed conversation or Assist satellite
+entity) and `message` (opening speech, required only for satellite targets).
+Only one schedule parameter may be supplied.
 
 ## Security and resources
 

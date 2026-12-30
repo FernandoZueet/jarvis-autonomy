@@ -36,7 +36,8 @@
       "already_configured": "Este aplicativo já está configurado.",
       "unique_id_mismatch": "A identidade do aplicativo não corresponde.",
       "reconfigure_successful": "Configuração atualizada.",
-      "reauth_successful": "Autenticação atualizada."
+      "reauth_successful": "Autenticação atualizada.",
+      "single_instance_allowed": "Apenas uma instância é permitida."
     }
   },
   "entity": {
@@ -49,22 +50,12 @@
   "services": {
     "get_status": {
       "name": "Consultar status",
-      "description": "Retorna o último status conhecido do aplicativo.",
-      "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        }
-      }
+      "description": "Retorna o último status conhecido do aplicativo."
     },
     "create_task": {
       "name": "Cria uma tarefa",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "name": {
           "name": "Nome"
         },
@@ -74,8 +65,14 @@
         "misfire": {
           "name": "Política de atraso"
         },
-        "script": {
-          "name": "Script aprovado (opcional)"
+        "prompt": {
+          "name": "Prompt de texto"
+        },
+        "target": {
+          "name": "Destino"
+        },
+        "message": {
+          "name": "Mensagem inicial"
         }
       }
     },
@@ -83,10 +80,6 @@
       "name": "Atualizar tarefa",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "task_id": {
           "name": "ID da tarefa"
         },
@@ -99,8 +92,14 @@
         "misfire": {
           "name": "Política de atraso"
         },
-        "script": {
-          "name": "Script aprovado (opcional)"
+        "prompt": {
+          "name": "Prompt de texto"
+        },
+        "target": {
+          "name": "Destino"
+        },
+        "message": {
+          "name": "Mensagem inicial"
         }
       }
     },
@@ -108,10 +107,6 @@
       "name": "Ativar ou desativar tarefa",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "task_id": {
           "name": "ID da tarefa"
         },
@@ -124,10 +119,6 @@
       "name": "Excluir tarefa",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "task_id": {
           "name": "ID da tarefa"
         }
@@ -137,10 +128,6 @@
       "name": "Executar tarefa",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "task_id": {
           "name": "ID da tarefa"
         }
@@ -150,10 +137,6 @@
       "name": "Consultar tarefa",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "task_id": {
           "name": "ID da tarefa"
         }
@@ -163,10 +146,6 @@
       "name": "Listar tarefas",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "limit": {
           "name": "Limite"
         },
@@ -179,10 +158,6 @@
       "name": "Consultar histórico",
       "description": "Gerencia tarefas do Jarvis Autonomy.",
       "fields": {
-        "config_entry_id": {
-          "name": "Configuração",
-          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
-        },
         "task_id": {
           "name": "ID da tarefa"
         },
@@ -199,15 +174,17 @@
     "step": {
       "init": {
         "title": "Tarefas nativas",
-        "description": "Use um token de tarefas separado e selecione os scripts autorizados. Deixe vazio para desativar.",
+        "description": "Escolha o agente padrão e os destinos permitidos para tarefas.",
         "data": {
           "task_token": "Token de tarefas",
-          "allowed_scripts": "Scripts autorizados"
+          "conversation_agent": "Agente de conversa",
+          "allowed_targets": "Destinos permitidos",
+          "block_sensor": "Sensor de bloqueio de conversas (ligado bloqueia)"
         }
       }
     },
     "error": {
-      "invalid_task_options": "Token ou scripts inválidos.",
+      "invalid_task_options": "Token ou agente de conversa inválido.",
       "invalid_task_connection": "Não foi possível autorizar o token de tarefas."
     }
   }

@@ -7,14 +7,19 @@ export type TaskInput = {
   name: string;
   schedule: Schedule;
   misfire: "skip" | "run_once";
+  prompt?: string;
+  target?: string;
+  message?: string;
 };
 
 export type Task = {
   id: string;
-  definition: TaskInput & { handler: string };
+  definition: TaskInput & { handler: string; payload: {prompt?: string; target?: string; message?: string} };
   enabled: boolean;
   next_run: number | null;
 };
+
+export type TargetInventory = { default_agent: string | null; targets: string[] };
 
 export type Run = {
   id: string;
@@ -23,6 +28,7 @@ export type Run = {
   finished_at: number | null;
   status: "running" | "succeeded" | "failed" | "skipped" | "interrupted" | "timed_out";
   detail: string | null;
+  output?: string | null;
 };
 
 export function dateLabel(seconds: number | null): string {

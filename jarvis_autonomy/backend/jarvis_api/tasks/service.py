@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from ..panel import PanelActor
-from .dispatch import SCRIPT_HANDLER, SCRIPT_PATTERN
+from .dispatch import PROMPT_HANDLER, PROMPT_MAX_LENGTH, TargetFields
 from .models import Model, Run, Schedule, Task, TaskDefinition
 from .scheduler import TaskScheduler
 from .store import TaskConflict, TaskStore
@@ -14,19 +14,27 @@ from .store import TaskConflict, TaskStore
 TEST_HANDLER = "system.record"
 
 
-class TaskInput(Model):
+class TaskInput(TargetFields):
     name: str = Field(min_length=1, max_length=120)
     schedule: Schedule
     misfire: Literal["skip", "run_once"] = "skip"
-    script: str | None = Field(default=None, pattern=SCRIPT_PATTERN)
+    prompt: str | None = Field(default=None, min_length=1, max_length=PROMPT_MAX_LENGTH)
 
     def definition(self, actor: PanelActor) -> TaskDefinition:
-        if self.script is not None and not actor.can_manage_scripts:
-            raise TaskConflict("Script tasks can only be managed by the native integration")
+        prompt = self.prompt.strip() if self.prompt else None
+        if self.prompt and not prompt:
+            raise TaskConflict("Prompt cannot be blank")
+        if not prompt and (self.target or self.message):
+            raise TaskConflict("A destination requires a prompt")
+        payload = {"prompt": prompt} if prompt else {}
+        if self.target:
+            payload["target"] = self.target
+        if self.message:
+            payload["message"] = self.message.strip()
         return TaskDefinition(name=self.name, schedule=self.schedule, misfire=self.misfire,
-                              handler=SCRIPT_HANDLER if self.script else TEST_HANDLER,
-                              payload={"script": self.script} if self.script else {},
-                              timeout_seconds=60 if self.script else 30)
+                              handler=PROMPT_HANDLER if prompt else TEST_HANDLER,
+                              payload=payload,
+                              timeout_seconds=60 if prompt else 30)
 
 
 class SetEnabled(Model):
@@ -49,10 +57,8 @@ class TaskService:
 
     async def _authorized_task(self, task_id: str, actor: PanelActor) -> Task:
         task = await self.get(task_id)
-        if task.definition.handler != TEST_HANDLER and (
-            task.definition.handler != SCRIPT_HANDLER or not actor.can_manage_scripts
-        ):
-            raise TaskConflict("This task is managed by the native integration")
+        if task.definition.handler not in (TEST_HANDLER, PROMPT_HANDLER, "ha.script"):
+            raise TaskConflict("Unknown task action")
         return task
 
     async def create(self, data: TaskInput, actor: PanelActor) -> Task:
@@ -62,16 +68,18 @@ class TaskService:
     async def edit(self, task_id: str, data: TaskInput, actor: PanelActor) -> Task:
         existing = await self._authorized_task(task_id, actor)
         definition = data.definition(actor)
-        # Never convert record tasks into real actions or vice versa.
-        if existing.definition.handler != definition.handler:
-            raise TaskConflict("Task action type cannot be changed")
+        # Changing action types requires a disabled task; also enforced transactionally.
+        if existing.definition.handler != definition.handler and existing.enabled:
+            raise TaskConflict("Disable the task before changing its action")
         task = await to_thread(self.store.edit, task_id, definition, self.scheduler.now(),
                                actor_id=actor.id)
         self.scheduler.wake()
         return task
 
     async def enable(self, task_id: str, data: SetEnabled, actor: PanelActor) -> Task:
-        await self._authorized_task(task_id, actor)
+        existing = await self._authorized_task(task_id, actor)
+        if data.enabled and existing.definition.handler == "ha.script":
+            raise TaskConflict("Legacy script tasks must be converted to prompts")
         task = await to_thread(self.store.set_enabled, task_id, data.enabled, self.scheduler.now(),
                                actor_id=actor.id)
         self.scheduler.wake()
@@ -86,7 +94,9 @@ class TaskService:
         return await to_thread(self.store.history, task_id, limit=limit, offset=offset)
 
     async def run(self, task_id: str, actor: PanelActor) -> Run:
-        await self._authorized_task(task_id, actor)
+        existing = await self._authorized_task(task_id, actor)
+        if existing.definition.handler == "ha.script":
+            raise TaskConflict("Legacy script tasks must be converted to prompts")
         result = await self.scheduler.run_one(task_id, actor_id=actor.id, wait=False)
         if result is None:
             raise TaskConflict("No run was claimed")

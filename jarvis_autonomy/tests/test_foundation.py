@@ -15,7 +15,7 @@ def test_database_migrates_twice(tmp_path: Path) -> None:
     try:
         assert {"users", "roles", "permissions", "user_roles", "role_permissions", "api_keys", "audit_logs", "alembic_version"} <= set(inspect(engine).get_table_names())
         with engine.connect() as connection:
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_mcp_policy"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005_prompt_tasks"
             assert connection.exec_driver_sql("PRAGMA journal_mode").scalar_one() == "wal"
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
             assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar_one() == 0
@@ -27,7 +27,7 @@ def test_ingress_health(tmp_path: Path) -> None:
     with TestClient(app, client=("172.30.32.2", 5000)) as client:
         result = client.get("/api/v1/health")
         assert result.status_code == 200
-        assert result.json() == {"status": "ok", "version": "0.6.0", "phase": "mcp-tasks"}
+        assert result.json() == {"status": "ok", "version": "0.7.0", "phase": "prompt-tasks"}
         assert result.headers["x-content-type-options"] == "nosniff"
 
 def test_direct_connection_and_header_spoof_rejected(tmp_path: Path) -> None:
@@ -95,5 +95,32 @@ def test_upgrade_from_phase_two_preserves_data(tmp_path: Path) -> None:
         with engine.connect() as conn:
             assert conn.exec_driver_sql("SELECT display_name FROM users WHERE id = 'existing'").scalar_one() == "Existing user"
             assert {"tasks", "task_runs"} <= set(inspect(conn).get_table_names())
+    finally:
+        engine.dispose()
+
+
+def test_upgrade_disables_legacy_script_preserves_history(tmp_path: Path) -> None:
+    import json
+    from alembic import command
+    from alembic.config import Config
+    engine = make_engine(tmp_path / "jarvis.db")
+    try:
+        with engine.connect() as conn:
+            config = Config(str(Path(__file__).resolve().parents[1] / "backend" / "alembic.ini"))
+            config.attributes["connection"] = conn
+            command.upgrade(config, "0004_mcp_policy")
+            definition = {"name": "Legacy", "schedule": {"kind": "interval", "seconds": 60},
+                          "handler": "ha.script", "payload": {"script": "script.test"}}
+            conn.exec_driver_sql(
+                "INSERT INTO tasks (id,definition,enabled,next_run,created_at,updated_at) VALUES (?,?,?,?,?,?)",
+                ("legacy", json.dumps(definition), 1, 100, 0, 0))
+            conn.exec_driver_sql(
+                "INSERT INTO task_runs (id,task_id,started_at,finished_at,status) VALUES (?,?,?,?,?)",
+                ("run", "legacy", 0, 1, "succeeded"))
+            conn.commit()
+        initialize_database(tmp_path)
+        with engine.connect() as conn:
+            assert tuple(conn.exec_driver_sql("SELECT enabled,next_run FROM tasks WHERE id='legacy'").one()) == (0,None)
+            assert tuple(conn.exec_driver_sql("SELECT status,output FROM task_runs WHERE id='run'").one()) == ("succeeded",None)
     finally:
         engine.dispose()

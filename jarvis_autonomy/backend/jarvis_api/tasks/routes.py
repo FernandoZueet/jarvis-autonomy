@@ -7,6 +7,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..panel import PanelActor, task_actor
 from .models import Run, Task
+from .dispatch import TargetInventory
 from .service import SetEnabled, TaskInput, TaskService
 
 router = APIRouter(tags=["tasks"])
@@ -48,6 +49,13 @@ async def list_tasks(_actor: Actor, svc: Service,
 @router.post("", status_code=201)
 async def create_task(request: Request, actor: Actor, svc: Service) -> Task:
     return await svc.create(await read_json(request, TaskInput), actor)
+
+
+@router.get("/targets")
+async def list_targets(request: Request, _actor: Actor) -> TargetInventory:
+    import time
+    timestamp, inventory = request.app.state.target_inventory
+    return inventory if timestamp and time.monotonic() - timestamp <= 120 else TargetInventory()
 
 
 @router.get("/{task_id}")

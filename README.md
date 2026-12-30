@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Phase 3d — MCP task tools.** This is not a production release or a validated HACS listing.
+**Status: Phase 3e — scheduled AI prompts.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -34,21 +34,21 @@ commit messages and release notes are maintained in English.
   single-worker dispatch with crash recovery. See [Task Scheduler](docs/Task-Scheduler.md).
 
 - Task management panel and authenticated Ingress API with creation, editing,
-  enable/disable, deletion, manual runs and history. Only the side-effect-free
-  test action is available; a single scheduler worker records actual runs.
+  enable/disable, deletion, manual runs and history. Supports record-only tests
+  and scheduled conversation prompts.
 - Home Assistant user identity mapping and bounded audit history for panel mutations.
 
-- Optional native task actions and execution of explicitly approved Home Assistant
-  scripts through the 0.5.0 integration, using a separate task capability token.
+- Optional native task actions and text prompts sent to an explicitly selected
+  Home Assistant conversation agent or allowed Assist satellite through the single
+  companion integration, with a per-task destination and optional satellite block sensor.
 
 - Optional authenticated MCP task server with persistent module and per-tool
-  exposure, MCP-owned task isolation and restricted script permissions.
+  exposure, MCP-owned task isolation and opt-in prompt execution.
   See [MCP Tools](docs/MCP-Tools.md).
 
-No arbitrary Home Assistant service execution, separate login, AI calls or feed
-fetcher are exposed in this phase. The existing 0.2.0
-integration continues to support read-only status; update both components to
-0.5.0 or newer for native task actions. See [Native Tasks](docs/Native-Tasks.md).
+No arbitrary service dispatch, separate login, feed fetcher or named prompt
+templates are exposed in this phase. Update both components to 0.7.0 for prompt
+execution and simplified native actions. See [Native Tasks](docs/Native-Tasks.md).
 
 ## Local development
 

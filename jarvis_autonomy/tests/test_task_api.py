@@ -135,4 +135,4 @@ def test_restart_preserves_tasks_and_bridge_version(tmp_path):
     with TestClient(app, client=("172.30.32.1", 5000)) as client:
         result = client.get("/api/v1/bridge/status", headers={"Authorization": "Bearer " + "x" * 43})
         assert result.status_code == 200
-        assert result.json()["api_version"] == 1 and result.json()["version"] == "0.6.0"
+        assert result.json()["api_version"] == 1 and result.json()["version"] == "0.7.0"

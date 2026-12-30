@@ -1,107 +1,116 @@
-# Native tasks and approved script execution
+# Native tasks and conversation prompts
 
-App and custom integration 0.5.0 support native task CRUD, manual execution,
-history, and scheduling explicitly approved Home Assistant scripts. No
-Supervisor Core API token, inbound HA endpoint, extra container or dependency
-is required. The optional new task token has a different scope from the
-existing read-only status bridge token.
+App and companion integration 0.7.0 schedule text prompts for the selected Home
+Assistant conversation agent or an explicitly allowed Assist satellite. Jarvis does not host an LLM or execute scripts.
+One Jarvis integration configuration is supported per Home Assistant instance.
 
-## Enable native actions
+## Setup
 
-1. Update the app and the custom integration to 0.5.0. Restart Home Assistant
-   after updating the integration. Existing database and configuration entries
-   are preserved.
-2. On a trusted local machine, generate a new token:
+1. Back up the app and update both the app and integration to 0.7.0.
+2. Keep the existing read-only bridge configuration. If not configured, generate a
+   separate high-entropy task token:
+   `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
+3. Enter this value as `task_token` in app Configuration and restart the app.
+4. In Settings > Devices & services > Jarvis Autonomy > Configure, enter the
+   same task token and select the default conversation agent. Optionally select
+   additional permitted conversation agents and Assist satellites under Allowed
+   destinations. Choose a binary sensor to block satellite conversations (on,
+   unknown, unavailable or missing blocks; off permits). Save to reload.
+   Without a default agent, only explicitly allowed destinations can execute.
 
-   ```sh
-   python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
-   ```
-
-3. Set `task_token` in the app Configuration tab and restart the app. It must
-   differ from `bridge_token`. Keep both tokens private.
-4. In Settings > Devices & services > Jarvis Autonomy, open Configure
-   (integration options). Enter the same task token. Select only the exact
-   script entities that Jarvis may invoke. Save to reload the integration.
-   Leave the script list empty for native test tasks only.
-
-Do not approve scripts that can perform uncontrolled or sensitive actions.
-Script behavior is determined by the administrator's own HA configuration.
+The selected agent determines the connected AI provider and can use its own
+configured Home Assistant and MCP tools. Select it only if you trust these
+capabilities for autonomous execution. No conversation history or satellite
+pipeline is implicitly reused. To disable prompt dispatch, clear the default agent and allowed destinations; to revoke all task-bridge access, clear the task token.
 
 ## Actions
 
-Select your loaded Jarvis Autonomy configuration in each action. Creation
-returns the task ID when response data is requested; tasks start disabled.
-The schedule format matches the panel API.
+All native task actions are registered as HA administrator actions. There is
+no configuration-entry selector; services use the single loaded integration.
+The read-only status service also requires no arguments.
 
 | Action | Purpose |
 | --- | --- |
-| jarvis_autonomy.create_task | Create a disabled task; optional approved script |
-| jarvis_autonomy.update_task | Update the definition; action type cannot change |
-| jarvis_autonomy.set_task_enabled | Enable or disable |
-| jarvis_autonomy.delete_task | Delete task and execution history |
-| jarvis_autonomy.run_task | Execute an enabled task manually |
-| jarvis_autonomy.get_task | Retrieve a task |
-| jarvis_autonomy.list_tasks | List tasks with pagination |
-| jarvis_autonomy.get_task_runs | Retrieve execution history |
-| jarvis_autonomy.get_status | Existing read-only connectivity status |
+| jarvis_autonomy.create_task | Create a disabled schedule with optional prompt |
+| jarvis_autonomy.update_task | Replace name, schedule, misfire policy and prompt |
+| jarvis_autonomy.set_task_enabled | Enable or disable a task |
+| jarvis_autonomy.delete_task | Delete a task and history |
+| jarvis_autonomy.get_task | Read a task |
+| jarvis_autonomy.list_tasks | List tasks |
+| jarvis_autonomy.run_task | Run an enabled task now |
+| jarvis_autonomy.get_task_runs | Read execution history |
 
-Example in Developer Tools > Actions (select the actual configuration entry
-in the UI; replace the placeholders and use your own harmless test script):
+Example from Developer Tools > Actions:
 
 ```yaml
 action: jarvis_autonomy.create_task
 data:
-  config_entry_id: YOUR_CONFIG_ENTRY_ID
-  name: Test scheduled script
-  script: script.jarvis_test
+  name: Check weather
+  prompt: Check the weather forecast and tell me if rain is expected.
   schedule:
     kind: interval
-    seconds: 60
-  misfire: skip
+    seconds: 3600
 ```
 
-Use the returned `id` with `jarvis_autonomy.set_task_enabled` and
-`enabled: true`. Then use `jarvis_autonomy.run_task` to test immediately, or
-wait for the scheduled execution. View results using `get_task_runs` or the
-React panel and disable the task after testing. Omit `script` to create a
-side-effect-free record-only task. Cron and one-time schedules also work.
-The panel can read real task history, but creation and mutation of script
-tasks are intentionally restricted to native actions in this phase.
+Enable the returned task ID using `jarvis_autonomy.set_task_enabled`, or
+use the React panel. The panel also supports creating, editing and running
+prompt tasks. Prompt text has a 3,000-character limit; omitting it creates a
+side-effect-free record-only test. Use the optional `target` field to select an allowed conversation entity or
+Assist satellite. For a satellite, provide an opening `message` as well as
+the prompt, which supplies the agent context. Named Jinja prompt references
+(`prompt_slug`) are planned for the Prompts module.
 
-## Execution policy
+## Execution and safety
 
-- The app exposes the same application service through a separate authenticated
-  internal native API. It requires a distinct task token and matching instance ID.
-  The read-only bridge token cannot access it. The task token is a privileged
-  capability for scheduling approved scripts; never share or expose it.
-- HA registers the native actions with its admin service helper. Trusted HA
-  automations without a user context follow Home Assistant's native rules.
-  The app audits the integration as a service principal, not the original HA user.
-- Only a fixed script handler is supported. The integration validates the
-  selected script entity against its administrator-configured allowlist and
-  checks availability and deadline immediately before invocation. No arbitrary
-  services or script variables can be passed.
-- When scripts are approved, one integration background worker polls every
-  five seconds. A handoff is delivered at most once and expires after 60 seconds.
-  Scripts are called directly with blocking completion and a maximum 45-second
-  wait. The actual script can outlive a timeout or cancellation. A lost result,
-  restart or timeout does not cause automatic replay of that occurrence.
-- To revoke permission, remove a script from integration options or clear the
-  task token on the app and restart it. Disable or delete unwanted scheduled
-  tasks explicitly. Changes prevent future execution, not necessarily actions
-  already started. An enabled recurring task can fail again on its next schedule.
-- The existing panel test worker remains available when native access is disabled.
+The app hands one claimed occurrence to the integration's background worker.
+For an agent, the integration calls `conversation.process` with the prompt
+as text and the selected entity ID (or the configured default). The response's
+plain speech text (up to 4,000 characters) is retained in execution history.
+For a satellite, it calls `assist_satellite.start_conversation` with
+`start_message` and `extra_system_prompt`. The satellite speaks the opening
+message, then listens, using its own pipeline and conversation agent.
+A successful dispatch means the start action completed, not that a user
+responded. An idle satellite supporting START_CONVERSATION is required.
+The optional global binary sensor blocks proactive satellite starts unless
+its state is off. The worker checks the allowed destination list and sensor
+at execution time, independently of the panel. No arbitrary service names
+are accepted. AI Task generation remains a separate planned capability.
 
-Native routes: the CRUD paths in [Task Scheduler](Task-Scheduler.md) are
-mirrored under `/api/v1/bridge/tasks`. The integration consumes
-`POST /api/v1/bridge/dispatch/next` and acknowledges
-`POST /api/v1/bridge/dispatch/{run_id}/result`. Both require the task token
-and `X-Jarvis-Instance` header. No public ports or CORS are added.
+Example:
 
-Tested in unit/integration tests against real Home Assistant 2026.12 classes
-and a simulated internal bridge. Live HA OS installation, the user's actual
-scripts, and resource measurement remain runtime validation steps.
+```yaml
+action: jarvis_autonomy.create_task
+data:
+  name: Morning voice check-in
+  prompt: Ask whether the user would like a summary of today's weather.
+  target: assist_satellite.office
+  message: Good morning! Would you like a weather update?
+  schedule:
+    kind: cron
+    expression: "0 8 * * *"
+    timezone: America/Sao_Paulo
+```
+
+The worker polls every five seconds, waits up to 45 seconds for the agent,
+and the scheduler caps the total handoff at 60 seconds. Missing/unavailable
+agents are not silently replaced. A timeout does not undo external effects.
+A lost response is not replayed. New tasks are disabled by default. The
+shared Ingress panel is not a role-based authorization system: configuring an
+agent permits authorized panel users to schedule prompts through that agent.
+MCP-created prompts require additional opt-in (see [MCP Tools](MCP-Tools.md)).
+
+For an upgrade from 0.5/0.6, previous script tasks are disabled and retained
+with history so they can be edited into prompts or deleted. They cannot
+execute again. Remove obsolete script configuration and update automations
+that supplied `config_entry_id` or `script`. Choose the conversation agent
+in integration options; no automatic conversion of script content is performed.
+
+## Validation
+
+Backend handoff, persistence, migration, service registration and agent calls
+are covered by local tests. Live provider behavior and HA OS resource use
+still require runtime verification.
 
 References:
-- https://contributors.home-assistant.io/core/integrations/actions/
-- https://contributors.home-assistant.io/core/integrations/options-flow/
+- https://www.home-assistant.io/actions/conversation.process/
+- https://www.home-assistant.io/actions/assist_satellite.start_conversation/

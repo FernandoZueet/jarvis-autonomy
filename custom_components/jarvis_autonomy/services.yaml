@@ -1,17 +1,6 @@
-get_status:
-  fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
+get_status: {}
 create_task:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     name:
       required: true
       selector:
@@ -26,18 +15,22 @@ create_task:
           options:
             - skip
             - run_once
-    script:
+    prompt:
+      selector:
+        text:
+          multiline: true
+    target:
       selector:
         entity:
           filter:
-            - domain: script
+            - domain: conversation
+            - domain: assist_satellite
+    message:
+      selector:
+        text:
+          multiline: true
 update_task:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     task_id:
       required: true
       selector:
@@ -56,18 +49,22 @@ update_task:
           options:
             - skip
             - run_once
-    script:
+    prompt:
+      selector:
+        text:
+          multiline: true
+    target:
       selector:
         entity:
           filter:
-            - domain: script
+            - domain: conversation
+            - domain: assist_satellite
+    message:
+      selector:
+        text:
+          multiline: true
 set_task_enabled:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     task_id:
       required: true
       selector:
@@ -78,44 +75,24 @@ set_task_enabled:
         boolean: {}
 delete_task:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     task_id:
       required: true
       selector:
         text: {}
 run_task:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     task_id:
       required: true
       selector:
         text: {}
 get_task:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     task_id:
       required: true
       selector:
         text: {}
 list_tasks:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     limit:
       default: 50
       selector:
@@ -132,11 +109,6 @@ list_tasks:
           mode: box
 get_task_runs:
   fields:
-    config_entry_id:
-      required: true
-      selector:
-        config_entry:
-          integration: jarvis_autonomy
     task_id:
       required: true
       selector:

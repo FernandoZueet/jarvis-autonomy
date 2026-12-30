@@ -1,7 +1,7 @@
 # Home Assistant integration
 
 **Development branch, not released.** This phase targets Home Assistant
-2026.12 or newer. The 0.2.0 integration remains compatible with app 0.5.0 for status (protocol 1). Native task actions require integration 0.5.0. The version floor is a target, not a verified support
+2026.12 or newer. The status bridge remains protocol 1. Update both components to 0.7.0 for scheduled prompts and native actions. The version floor is a target, not a verified support
 matrix. Home Assistant OS and HACS installation tests are required before
 merging this implementation to main.
 
@@ -45,13 +45,13 @@ The companion integration provides a connectivity binary sensor and
 jarvis_autonomy.get_status. Status is refreshed every 60 seconds, using the
 shared Home Assistant HTTP session. The sensor becomes off when the connection
 fails after setup; configuration failures are handled by the config entry.
-The action requires an explicit configuration entry and returns the last
-observed status, not a fresh network request.
+Only one integration configuration is supported. The action uses that loaded
+entry automatically and returns the last observed status, not a fresh network request.
 
 ## Native task actions
 
-See [Native Tasks](Native-Tasks.md) for opt-in task management and approved
-script execution with a distinct capability token.
+See [Native Tasks](Native-Tasks.md) for opt-in task management and conversation
+prompt execution with a distinct capability token.
 
 ## HACS
 

@@ -31,7 +31,7 @@ function Overview() {
       <p role="status" className={error ? "error" : "status"}>{loading ? "Checking backend…" : error || "Backend connected"}</p>
       {health && !loading && <dl><div><dt>Version</dt><dd>{health.version}</dd></div><div><dt>Development phase</dt><dd>{health.phase}</dd></div></dl>}
     </section>
-    <section className="panel"><h2>Integration</h2><p className="muted">The read-only Home Assistant bridge is available. Native actions can schedule approved Home Assistant scripts; panel-created tasks only record history.</p></section>
+    <section className="panel"><h2>Integration</h2><p className="muted">The read-only Home Assistant bridge is available. Scheduled text prompts use the selected Home Assistant conversation agent.</p></section>
   </>;
 }
 

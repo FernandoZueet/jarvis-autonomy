@@ -8,15 +8,19 @@ Do not expose it directly to the internet or deploy it as a production service.
 - Ingress is the only planned public panel entry point; development must bind to loopback.
 - Do not accept forwarded IP or identity headers from untrusted direct clients.
 - The task panel verifies the Supervisor peer and trusted user ID, denies unknown
-  identities, requires a custom mutation header, and exposes only a test record
-  action. The panel cannot manage real effects. The status bridge token authorizes only read-only status.
+  identities and requires a custom mutation header. This is a shared workspace;
+  configuring a conversation agent permits authenticated panel users to schedule
+  prompts that may trigger its tools. The status token is read-only.
 - Native tasks need a distinct, optional task token and matching installation ID. HA
-  admin services manage them; a local script allowlist is enforced on every dispatch.
-  No arbitrary service names, arguments, or broad HA API access are accepted.
+  admin services manage them; dispatch uses only the configured conversation agent or allowed destinations
+  via conversation.process or assist_satellite.start_conversation. Satellite
+  dispatch checks availability, feature support, idle state and the optional
+  binary block sensor. No arbitrary service names or broad HA API access
+  are accepted. Review the agent tool permissions before enabling autonomy.
 - Never put credentials in source, feed URLs, logs, diagnostics or prompts.
 - MCP uses a dedicated bearer token, strict Host/Origin checks, bounded stateless
   requests, persisted module and per-tool policy, MCP ownership isolation and
-  administrator-approved script capabilities. See docs/MCP-Tools.md.
+  explicit opt-in to conversation prompts. See docs/MCP-Tools.md.
 - External feeds require SSRF protections for resolved addresses and redirects,
   size and timeout limits, sanitization and safe parsing.
 - Treat imported news, external messages, memory and templates as separate trust

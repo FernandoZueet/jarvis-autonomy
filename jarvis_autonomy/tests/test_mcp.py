@@ -46,7 +46,7 @@ def test_policy_and_mcp_ownership(tmp_path):
         args = {"name": "MCP test", "schedule_kind": "interval", "interval_seconds": 60}
         created = call(client, "tasks_create", args)["structuredContent"]
         assert not created["enabled"]
-        assert call(client, "tasks_create", {**args, "script": "script.unauthorized"}).get("isError")
+        assert call(client, "tasks_create", {**args, "prompt": "Unauthorized prompt"}).get("isError")
         other = client.post("/api/v1/tasks", headers=PANEL, json={
             "name": "Human task", "schedule": {"kind": "interval", "seconds": 60}}).json()
         assert call(client, "tasks_get", {"task_id": other["id"]}).get("isError")
@@ -79,16 +79,16 @@ def test_endpoint_authorization(tmp_path):
         Settings(task_token=TOKEN, mcp_token=TOKEN)
 
 
-def test_approved_script_permission_revoked_for_scheduled_tasks(tmp_path):
+def test_prompt_permission_revoked_for_scheduled_tasks(tmp_path):
     import time
 
     initial = Settings(data_dir=tmp_path, mcp_token=TOKEN, task_token="t"*43,
-                       mcp_allowed_scripts=frozenset({"script.approved"}))
+                       mcp_allow_prompts=True)
     with TestClient(create_app(initial), base_url=URL, client=("172.30.32.2", 1234)) as client:
         for key in ("module:tasks", "tasks_create", "tasks_set_enabled"):
             policy(client, key)
         args = {"name": "Approved", "schedule_kind": "interval", "interval_seconds": 60,
-                "script": "script.approved"}
+                "prompt": "Summarize the weather"}
         created = call(client, "tasks_create", args)["structuredContent"]
         enabled = call(client, "tasks_set_enabled", {"task_id": created["id"], "enabled": True})["structuredContent"]
         assert enabled["enabled"]

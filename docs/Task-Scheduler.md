@@ -1,10 +1,8 @@
-# Task scheduler — phase 3c
+# Task scheduler — phase 3e
 
-App 0.5.0 runs the scheduling domain, exposes a test-mode task management panel,
-and supports optional approved-script dispatch through the 0.5.0 companion
-integration. The read-only status bridge remains protocol version 1. The
-`system.record` action has no external side effects; the native-only
-`ha.script` action uses the separate task bridge. See [Native Tasks](Native-Tasks.md).
+App 0.7.0 runs the scheduling domain and exposes a task management panel.
+The optional task bridge delivers `ha.prompt` to the companion integration;
+`system.record` has no external side effects. The status bridge remains protocol 1. See [Native Tasks](Native-Tasks.md).
 
 ## Components
 
@@ -12,7 +10,7 @@ integration. The read-only status bridge remains protocol version 1. The
 - `tasks.store`: SQLAlchemy repository, atomic occurrence claims, CRUD,
   enable/disable, upcoming occurrence, execution history and recovery.
 - `tasks.service` and `tasks.routes`: shared application service and versioned
-  panel API; panel calls can write only test tasks; native calls can also manage approved-script tasks.
+  panel API; panel, native and MCP APIs share task validation and storage.
 - `tasks.scheduler`: asyncio worker with an explicit handler registry,
   one concurrent execution and timeout handling. No dynamically imported
   handlers, shell commands, executable templates or untrusted Python.
@@ -65,7 +63,7 @@ the scheduled occurrence. A completed one-off needs a new future date to re-enab
 
 Open Jarvis Autonomy from Home Assistant. Create a task using an interval, a
 one-time date or a cron expression. Enable the task, select **Run now** to
-record a manual test, or wait until its scheduled time and refresh the list.
+run the text prompt (or record-only test), or wait until its scheduled time and refresh the list.
 **History** displays real persisted outcomes. A new task is disabled by default.
 
 All routes below use the relative Ingress URL and require the authenticated
@@ -84,9 +82,9 @@ as panel authentication.
 | PATCH | /api/v1/tasks/{id}/enabled | Enable or disable |
 | DELETE | /api/v1/tasks/{id} | Delete task and history |
 | GET | /api/v1/tasks/{id}/runs | Read history (limit, offset) |
-| POST | /api/v1/tasks/{id}/runs | Run enabled test task now |
+| POST | /api/v1/tasks/{id}/runs | Run enabled task now |
 
-A create or update accepts only name, schedule and misfire policy. Handler
+A create or update accepts name, schedule, misfire policy and optional prompt. Handler
 name and payload are set by the application service; arbitrary actions cannot
 be injected. Requests to execute while the worker is busy return 409 instead
 of creating an unbounded queue. Application mutations use the same repository
@@ -94,14 +92,15 @@ and audit records in the same transaction. The most recent 10,000 accepted
 panel audit entries are retained. Invalid input and failed authorization are
 not automatically added to audit storage.
 
-The current policy is a shared test workspace for authenticated Ingress users,
+The current policy is a shared workspace for authenticated Ingress users,
 not role-based authorization. User IDs are read only from trusted Supervisor
 requests, mapped into the existing users table and used for ownership and audit.
 Unknown Ingress identities and disabled local users are denied; in development,
 a synthetic local identity is used. Do not interpret panel_admin as a general
-administrative authorization API. The native integration optionally manages approved script tasks using a distinct
-capability token and HA admin actions. Arbitrary service execution, detailed
-role permissions, MCP, events and AI dispatch remain future work. No privileged
+administrative authorization API. The native integration optionally manages and dispatches prompt tasks using a
+distinct capability token and HA admin actions. Configuring the agent grants
+shared panel users access to its tools through scheduled prompts. Arbitrary
+service dispatch, detailed role permissions, events and AI Task remain future work. No privileged
 Supervisor Core API access is requested.
 
 Use a single scheduler instance in one process. The eventual production action

@@ -10,8 +10,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType, EntitySelector, EntitySelectorConfig
 
 from .api import BridgeAuthError, BridgeClient, BridgeError, BridgeVersionError, TaskBridgeClient, normalize_host, validate_token
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_ALLOWED_SCRIPTS, DEFAULT_APP_HOST, DOMAIN
-from .dispatch import valid_script
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, DEFAULT_APP_HOST, DOMAIN
+from .dispatch import valid_agent, valid_target
 
 
 class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -24,6 +24,8 @@ class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
         return JarvisOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._async_current_entries():
+            return self.async_abort(reason="single_instance_allowed")
         return await self._async_connection_step("user", user_input)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -75,21 +77,27 @@ class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class JarvisOptionsFlow(OptionsFlowWithReload):
-    """Explicitly opt in to task access and choose exact approved scripts."""
+    """Explicitly opt in to task access and choose the default conversation agent."""
 
     async def async_step_init(self, user_input=None):
         errors = {}
         entry = self.config_entry
         if user_input is not None:
             token = user_input.get(CONF_TASK_TOKEN, "").strip()
-            scripts = user_input.get(CONF_ALLOWED_SCRIPTS, [])
+            agent = user_input.get(CONF_CONVERSATION_AGENT, "")
+            targets = user_input.get(CONF_ALLOWED_TARGETS, [])
+            block_sensor = user_input.get(CONF_BLOCK_SENSOR, "")
             try:
+                if block_sensor and (not isinstance(block_sensor, str) or not block_sensor.startswith("binary_sensor.")):
+                    raise ValueError("Invalid block sensor")
+                if not isinstance(targets, list) or len(targets) > 100 or any(not valid_target(item) for item in targets) or (targets and not token):
+                    raise ValueError("Invalid allowed targets")
                 if token:
                     validate_token(token)
                     if token == entry.data[CONF_BRIDGE_TOKEN]:
                         raise ValueError("Tokens must differ")
-                if len(scripts) > 100 or any(not valid_script(script) for script in scripts) or (scripts and not token):
-                    raise ValueError("Invalid script permission")
+                if agent and (not valid_agent(agent) or not token):
+                    raise ValueError("Invalid conversation agent")
             except ValueError:
                 errors["base"] = "invalid_task_options"
             else:
@@ -102,11 +110,15 @@ class JarvisOptionsFlow(OptionsFlowWithReload):
                         errors["base"] = "invalid_task_connection"
                 if not errors:
                     return self.async_create_entry(title="", data={
-                        CONF_TASK_TOKEN: token, CONF_ALLOWED_SCRIPTS: sorted(set(scripts))})
+                        CONF_TASK_TOKEN: token, CONF_CONVERSATION_AGENT: agent, CONF_ALLOWED_TARGETS: targets, CONF_BLOCK_SENSOR: block_sensor})
         defaults = user_input if user_input is not None else entry.options
         return self.async_show_form(step_id="init", errors=errors, data_schema=vol.Schema({
             vol.Optional(CONF_TASK_TOKEN, description={"suggested_value": defaults.get(CONF_TASK_TOKEN, "")}):
                 TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
-            vol.Optional(CONF_ALLOWED_SCRIPTS, default=defaults.get(CONF_ALLOWED_SCRIPTS, [])):
-                EntitySelector(EntitySelectorConfig(domain="script", multiple=True)),
+            vol.Optional(CONF_CONVERSATION_AGENT, description={"suggested_value": defaults.get(CONF_CONVERSATION_AGENT, "")}):
+                EntitySelector(EntitySelectorConfig(domain="conversation")),
+            vol.Optional(CONF_ALLOWED_TARGETS, description={"suggested_value": defaults.get(CONF_ALLOWED_TARGETS, [])}):
+                EntitySelector(EntitySelectorConfig(domain=["conversation", "assist_satellite"], multiple=True)),
+            vol.Optional(CONF_BLOCK_SENSOR, description={"suggested_value": defaults.get(CONF_BLOCK_SENSOR, "")}):
+                EntitySelector(EntitySelectorConfig(domain="binary_sensor")),
         }))

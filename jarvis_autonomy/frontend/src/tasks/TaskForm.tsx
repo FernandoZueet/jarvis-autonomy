@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import type { Schedule, Task, TaskInput } from "./types";
+import type { Schedule, Task, TaskInput, TargetInventory } from "./types";
+import { api } from "../api";
 
 function localDate(value: Date): string {
   const date = new Date(value.getTime() - value.getTimezoneOffset() * 60_000);
@@ -12,6 +13,19 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
 }) {
   const initial = task?.definition;
   const schedule = initial?.schedule;
+  const [inventory, setInventory] = useState<TargetInventory>({default_agent: null, targets: []});
+  const [inventoryError, setInventoryError] = useState(false);
+  const [target, setTarget] = useState(initial?.payload.target ?? "");
+  const [message, setMessage] = useState(initial?.payload.message ?? "");
+  const isSatellite = target.startsWith("assist_satellite.");
+  useEffect(() => {
+    const controller = new AbortController();
+    api<TargetInventory>("tasks/targets", { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setInventory(data); })
+      .catch(() => { if (!controller.signal.aborted) setInventoryError(true); });
+    return () => controller.abort();
+  }, []);
+  const [prompt, setPrompt] = useState(initial?.payload.prompt ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<Schedule["kind"]>(schedule?.kind ?? "interval");
   const [seconds, setSeconds] = useState(String(schedule?.kind === "interval" ? schedule.seconds : 60));
@@ -40,14 +54,25 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     } else {
       next = { kind, expression: expression.trim(), timezone: timezone.trim() };
     }
-    onSave({ name: name.trim(), schedule: next, misfire });
+    if (target && !prompt.trim()) { setFormError("A destination requires a prompt."); return; }
+    if (isSatellite && !message.trim()) { setFormError("Enter an opening message."); return; }
+    onSave({ name: name.trim(), schedule: next, misfire, ...(prompt.trim() ? {prompt: prompt.trim()} : {}),
+      ...(target ? {target} : {}), ...(isSatellite ? {message: message.trim()} : {}) });
   }
 
   return <section className="panel form-panel" aria-labelledby="form-title">
-    <div className="section-head"><div><h2 id="form-title">{task ? "Edit task" : "New task"}</h2><p className="muted">Action: record a test execution</p></div></div>
+    <div className="section-head"><div><h2 id="form-title">{task ? "Edit task" : "New task"}</h2><p className="muted">Send a prompt to the configured Home Assistant conversation agent.</p></div></div>
     <form onSubmit={submit}>
       <fieldset disabled={busy}>
         <label className="field">Name<input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Morning check" /></label>
+        <label className="field">Destination<select value={target} onChange={e => setTarget(e.target.value)}>
+          <option value="">Default conversation agent{inventory.default_agent ? " · " + inventory.default_agent : ""}</option>
+          {target && !inventory.targets.includes(target) && <option value={target}>{target} (not currently available)</option>}
+          <optgroup label="Process with conversation agent">{inventory.targets.filter(id => id.startsWith("conversation.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
+          <optgroup label="Start voice conversation">{inventory.targets.filter(id => id.startsWith("assist_satellite.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
+        </select><small>{inventoryError || !inventory.targets.length ? "Configure allowed destinations in the Home Assistant integration." : "Satellites use their own Assist pipeline."}</small></label>
+        {isSatellite && <label className="field">Opening message<textarea required rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Would you like to hear the news?" /><small>This is spoken before listening for your answer.</small></label>}
+        <label className="field">{isSatellite ? "AI context / prompt" : "AI prompt"}<textarea rows={5} maxLength={3000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>{isSatellite ? "Context passed to the satellite conversation agent." : "Leave empty only for a history-only test."}</small></label>
         <label className="field">Schedule<select value={kind} onChange={e => setKind(e.target.value as Schedule["kind"])}>
           <option value="interval">Recurring interval</option><option value="once">One time</option><option value="cron">Cron expression</option>
         </select></label>

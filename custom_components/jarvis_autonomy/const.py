@@ -7,4 +7,6 @@ DEFAULT_APP_HOST = "local-jarvis-autonomy"
 BRIDGE_PORT = 8099
 BRIDGE_API_VERSION = 1
 CONF_TASK_TOKEN = "task_token"
-CONF_ALLOWED_SCRIPTS = "allowed_scripts"
+CONF_CONVERSATION_AGENT = "conversation_agent"
+CONF_ALLOWED_TARGETS = "allowed_targets"
+CONF_BLOCK_SENSOR = "block_sensor"

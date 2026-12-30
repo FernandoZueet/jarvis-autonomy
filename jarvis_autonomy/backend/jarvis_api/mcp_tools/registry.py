@@ -11,7 +11,7 @@ from pydantic import Field, ValidationError
 from ..panel import PanelActor
 from ..tasks.models import Model
 from ..tasks.service import SetEnabled, TaskInput, TaskService
-from ..tasks.dispatch import SCRIPT_PATTERN
+from ..tasks.dispatch import PROMPT_MAX_LENGTH, TargetFields
 from ..tasks.store import TaskConflict, TaskNotFound
 from .policy import ExposurePolicy
 
@@ -29,7 +29,7 @@ class History(TaskId, Page):
     pass
 
 
-class Create(Model):
+class Create(TargetFields):
     name: str = Field(min_length=1, max_length=120)
     schedule_kind: Literal["once", "interval", "cron"]
     at: str | None = Field(default=None, description="ISO 8601 timestamp including timezone, for once")
@@ -37,7 +37,7 @@ class Create(Model):
     cron_expression: str | None = Field(default=None, max_length=100)
     timezone: str = Field(default="UTC", max_length=100)
     misfire: Literal["skip", "run_once"] = "skip"
-    script: str | None = Field(default=None, pattern=SCRIPT_PATTERN)
+    prompt: str | None = Field(default=None, min_length=1, max_length=PROMPT_MAX_LENGTH)
 
     def task_input(self):
         values = {"once": self.at, "interval": self.interval_seconds, "cron": self.cron_expression}
@@ -50,7 +50,7 @@ class Create(Model):
             schedule["seconds"] = self.interval_seconds
         else:
             schedule.update(expression=self.cron_expression, timezone=self.timezone)
-        return TaskInput(name=self.name, schedule=schedule, misfire=self.misfire, script=self.script)
+        return TaskInput(name=self.name, schedule=schedule, misfire=self.misfire, prompt=self.prompt, target=self.target, message=self.message)
 
 
 class Update(TaskId, Create):
@@ -94,17 +94,17 @@ class ToolSpec:
 
 class ToolRegistry:
     def __init__(self, policy: ExposurePolicy, service: TaskService, actor: PanelActor,
-                 allowed_scripts: frozenset[str], configured: bool):
+                 allow_prompts: bool, configured: bool):
         self.policy, self.service, self.actor = policy, service, actor
-        self.allowed_scripts, self.configured = allowed_scripts, configured
+        self.allow_prompts, self.configured = allow_prompts, configured
         self.tools = {spec.name: spec for spec in self._specs()}
 
     def _specs(self):
         return [
             ToolSpec("tasks_list", "List tasks", "List only tasks owned by this MCP workspace.", Page, self.list, True),
             ToolSpec("tasks_get", "Get task", "Read a task in this MCP workspace by its ID.", TaskId, self.get, True),
-            ToolSpec("tasks_create", "Create task", "Create a disabled schedule. Omit script for a record-only test. Enable separately only when requested; script must be approved.", Create, self.create),
-            ToolSpec("tasks_update", "Update task", "Replace an existing MCP-owned task definition; preserve its action type.", Update, self.update, destructive=True),
+            ToolSpec("tasks_create", "Create task", "Create a disabled schedule. Provide a text prompt for the default or explicitly selected HA conversation agent. A satellite target starts a voice conversation and requires an opening message. Omit prompt for a record-only test. Enable separately only when requested.", Create, self.create),
+            ToolSpec("tasks_update", "Update task", "Replace an existing MCP-owned task definition; disable before changing action type.", Update, self.update, destructive=True),
             ToolSpec("tasks_set_enabled", "Enable or disable task", "Explicitly enable or disable an MCP-owned task.", Enable, self.enable, destructive=True),
             ToolSpec("tasks_delete", "Delete task", "Permanently delete an MCP-owned task and its history; only when requested.", TaskId, self.delete, destructive=True),
             ToolSpec("tasks_run", "Run task now", "Execute an enabled MCP-owned task immediately; only when requested.", TaskId, self.run, destructive=True),
@@ -133,15 +133,15 @@ class ToolRegistry:
             return types.CallToolResult(content=[types.TextContent(type="text", text=json.dumps(result, default=str))],
                                        structuredContent=result)
         except (ValidationError, ValueError, TaskNotFound, TaskConflict):
-            return self._error("Task request rejected. Check the input, task ownership, script permissions and enabled state.")
+            return self._error("Task request rejected. Check the input, task ownership, prompt permissions and enabled state.")
 
     @staticmethod
     def _error(message: str):
         return types.CallToolResult(isError=True, content=[types.TextContent(type="text", text=message)])
 
-    def _check_script(self, script):
-        if script is not None and script not in self.allowed_scripts:
-            raise TaskConflict("Script not approved for MCP")
+    def _check_prompt(self, prompt):
+        if prompt is not None and not self.allow_prompts:
+            raise TaskConflict("AI prompts not approved for MCP")
 
     async def _owned(self, data):
         task = await self.service.get(str(data.task_id))
@@ -157,19 +157,19 @@ class ToolRegistry:
         return (await self._owned(data)).model_dump(mode="json")
 
     async def create(self, data):
-        self._check_script(data.script)
+        self._check_prompt(data.prompt)
         return (await self.service.create(data.task_input(), self.actor)).model_dump(mode="json")
 
     async def update(self, data):
         await self._owned(data)
-        self._check_script(data.script)
+        self._check_prompt(data.prompt)
         definition = data.task_input()
         return (await self.service.edit(str(data.task_id), definition, self.actor)).model_dump(mode="json")
 
     async def enable(self, data):
         task = await self._owned(data)
         if data.enabled:
-            self._check_script(task.definition.payload.get("script"))
+            self._check_prompt(task.definition.payload.get("prompt"))
         return (await self.service.enable(str(data.task_id), SetEnabled(enabled=data.enabled), self.actor)).model_dump(mode="json")
 
     async def delete(self, data):
@@ -179,7 +179,7 @@ class ToolRegistry:
 
     async def run(self, data):
         task = await self._owned(data)
-        self._check_script(task.definition.payload.get("script"))
+        self._check_prompt(task.definition.payload.get("prompt"))
         return (await self.service.run(str(data.task_id), self.actor)).model_dump(mode="json")
 
     async def history(self, data):

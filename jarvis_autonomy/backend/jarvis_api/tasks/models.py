@@ -89,7 +89,7 @@ class TaskDefinition(Model):
     @model_validator(mode="after")
     def bound_payload(self):
         import json
-        if len(json.dumps(self.payload, allow_nan=False).encode()) > 16_384:
+        if len(json.dumps(self.payload, allow_nan=False, ensure_ascii=False).encode()) > 16_384:
             raise ValueError("Payload exceeds 16 KiB")
         return self
 
@@ -114,3 +114,4 @@ class Run(Model):
     finished_at: int | None
     status: Literal["running", "succeeded", "failed", "skipped", "interrupted", "timed_out"]
     detail: str | None
+    output: str | None = None

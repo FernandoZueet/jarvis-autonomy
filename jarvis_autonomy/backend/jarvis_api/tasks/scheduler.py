@@ -8,7 +8,7 @@ from .models import Run, Task
 from .store import TaskConflict, TaskStore
 
 _LOG = logging.getLogger(__name__)
-Handler = Callable[[Task, Run], Awaitable[None]]
+Handler = Callable[[Task, Run], Awaitable[str | None]]
 
 
 class TaskScheduler:
@@ -49,13 +49,14 @@ class TaskScheduler:
             if run.status == "skipped":
                 return run
             status, detail = "succeeded", None
+            output = None
             try:
                 handler = self.handlers.get(task.definition.handler)
                 if handler is None:
                     status, detail = "failed", "handler_not_registered"
                 else:
                     async with asyncio.timeout(task.definition.timeout_seconds):
-                        await handler(task, run)
+                        output = await handler(task, run)
             except TimeoutError:
                 status, detail = "timed_out", "uncertain_outcome"
             except asyncio.CancelledError:
@@ -66,8 +67,8 @@ class TaskScheduler:
                 # Do not persist sensitive exception messages or payloads.
                 status, detail = "failed", "handler_error"
             finished_at = self.now()
-            await asyncio.to_thread(self.store.finish, run.id, finished_at, status, detail)
-            return run.model_copy(update={"status": status, "detail": detail, "finished_at": finished_at})
+            await asyncio.to_thread(self.store.finish, run.id, finished_at, status, detail, output)
+            return run.model_copy(update={"status": status, "detail": detail, "finished_at": finished_at, "output": output[:4000] if output else None})
 
     async def serve(self, *, recover: bool = True) -> None:
         """Run only in the sole scheduler process; cancel for graceful shutdown."""

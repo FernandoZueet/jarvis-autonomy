@@ -29,7 +29,7 @@ class JarvisCoordinator(DataUpdateCoordinator[BridgeStatus]):
         )
         self.client = client
         self.task_client: TaskBridgeClient | None = None
-        self.allowed_scripts: frozenset[str] = frozenset()
+        self.conversation_agent: str | None = None
 
     async def _async_update_data(self) -> BridgeStatus:
         try:

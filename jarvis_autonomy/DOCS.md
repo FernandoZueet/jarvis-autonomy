@@ -1,8 +1,9 @@
 # Jarvis Autonomy
 
-Manage and test schedules through Ingress. App and integration 0.5.0 add
-optional native task actions and approved Home Assistant script execution.
-The existing bridge_token is read-only. To opt in to native task management,
-set a separate task_token in app configuration and integration options, then
-choose the scripts that may execute. See docs/Native-Tasks.md in the repository.
-Panel-created tasks remain test-only. App 0.6.0 adds opt-in MCP task tools with per-tool toggles. See docs/MCP-Tools.md. No AI calls are performed by the app.
+Manage schedules, execution history and MCP tools through Ingress. App and
+companion integration 0.7.0 send scheduled text prompts to the configured Home
+Assistant conversation agent or an allowed Assist satellite. The read-only bridge token is separate; set
+the optional task token in app Configuration and integration options, then
+select the default agent and optional allowed destinations and blocking sensor. MCP prompt execution requires additional opt-in.
+See docs/Native-Tasks.md and docs/MCP-Tools.md in the repository. Existing script
+tasks are disabled on upgrade, preserving their history.
