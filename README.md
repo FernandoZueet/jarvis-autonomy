@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Phase 3c — native task actions and approved script dispatch.** This is not a production release or a validated HACS listing.
+**Status: Phase 3d — MCP task tools.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -41,10 +41,14 @@ commit messages and release notes are maintained in English.
 - Optional native task actions and execution of explicitly approved Home Assistant
   scripts through the 0.5.0 integration, using a separate task capability token.
 
-No arbitrary Home Assistant service execution, separate login, MCP sessions,
-AI calls or feed fetcher are exposed in this phase. The existing 0.2.0
+- Optional authenticated MCP task server with persistent module and per-tool
+  exposure, MCP-owned task isolation and restricted script permissions.
+  See [MCP Tools](docs/MCP-Tools.md).
+
+No arbitrary Home Assistant service execution, separate login, AI calls or feed
+fetcher are exposed in this phase. The existing 0.2.0
 integration continues to support read-only status; update both components to
-0.5.0 for native task actions. See [Native Tasks](docs/Native-Tasks.md).
+0.5.0 or newer for native task actions. See [Native Tasks](docs/Native-Tasks.md).
 
 ## Local development
 

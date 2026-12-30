@@ -1,0 +1,188 @@
+"""Reusable tool registry and task adapters; the domain service remains authoritative."""
+from asyncio import to_thread
+from dataclasses import dataclass
+from typing import Awaitable, Callable, Literal
+from uuid import UUID
+import json
+
+from mcp import types
+from pydantic import Field, ValidationError
+
+from ..panel import PanelActor
+from ..tasks.models import Model
+from ..tasks.service import SetEnabled, TaskInput, TaskService
+from ..tasks.dispatch import SCRIPT_PATTERN
+from ..tasks.store import TaskConflict, TaskNotFound
+from .policy import ExposurePolicy
+
+
+class Page(Model):
+    limit: int = Field(default=20, ge=1, le=50, strict=True)
+    offset: int = Field(default=0, ge=0, le=1000, strict=True)
+
+
+class TaskId(Model):
+    task_id: UUID
+
+
+class History(TaskId, Page):
+    pass
+
+
+class Create(Model):
+    name: str = Field(min_length=1, max_length=120)
+    schedule_kind: Literal["once", "interval", "cron"]
+    at: str | None = Field(default=None, description="ISO 8601 timestamp including timezone, for once")
+    interval_seconds: int | None = Field(default=None, ge=60, le=31536000, strict=True)
+    cron_expression: str | None = Field(default=None, max_length=100)
+    timezone: str = Field(default="UTC", max_length=100)
+    misfire: Literal["skip", "run_once"] = "skip"
+    script: str | None = Field(default=None, pattern=SCRIPT_PATTERN)
+
+    def task_input(self):
+        values = {"once": self.at, "interval": self.interval_seconds, "cron": self.cron_expression}
+        if values[self.schedule_kind] is None or sum(value is not None for value in values.values()) != 1:
+            raise ValueError("Provide exactly the selected schedule parameters")
+        schedule = {"kind": self.schedule_kind}
+        if self.schedule_kind == "once":
+            schedule["at"] = self.at
+        elif self.schedule_kind == "interval":
+            schedule["seconds"] = self.interval_seconds
+        else:
+            schedule.update(expression=self.cron_expression, timezone=self.timezone)
+        return TaskInput(name=self.name, schedule=schedule, misfire=self.misfire, script=self.script)
+
+
+class Update(TaskId, Create):
+    pass
+
+
+class Enable(TaskId, SetEnabled):
+    pass
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    title: str
+    description: str
+    model: type[Model]
+    handler: Callable[[Model], Awaitable[object]]
+    read_only: bool = False
+    destructive: bool = False
+    module: str = "tasks"
+
+    def schema(self):
+        schema = self.model.model_json_schema()
+        # HA's LLM converter handles flat JSON schemas. Optional nullable
+        # fields are represented by omission, rather than a null union.
+        for key, value in schema.get("properties", {}).items():
+            alternatives = value.get("anyOf")
+            if alternatives:
+                nonnull = [item for item in alternatives if item.get("type") != "null"]
+                if len(nonnull) == 1:
+                    schema["properties"][key] = {**nonnull[0], **{k: v for k, v in value.items()
+                        if k not in {"anyOf", "default"}}}
+        return schema
+
+    def tool(self) -> types.Tool:
+        return types.Tool(name=self.name, title=self.title, description=self.description,
+            inputSchema=self.schema(),
+            annotations=types.ToolAnnotations(readOnlyHint=self.read_only, destructiveHint=self.destructive,
+                                             openWorldHint=not self.read_only))
+
+
+class ToolRegistry:
+    def __init__(self, policy: ExposurePolicy, service: TaskService, actor: PanelActor,
+                 allowed_scripts: frozenset[str], configured: bool):
+        self.policy, self.service, self.actor = policy, service, actor
+        self.allowed_scripts, self.configured = allowed_scripts, configured
+        self.tools = {spec.name: spec for spec in self._specs()}
+
+    def _specs(self):
+        return [
+            ToolSpec("tasks_list", "List tasks", "List only tasks owned by this MCP workspace.", Page, self.list, True),
+            ToolSpec("tasks_get", "Get task", "Read a task in this MCP workspace by its ID.", TaskId, self.get, True),
+            ToolSpec("tasks_create", "Create task", "Create a disabled schedule. Omit script for a record-only test. Enable separately only when requested; script must be approved.", Create, self.create),
+            ToolSpec("tasks_update", "Update task", "Replace an existing MCP-owned task definition; preserve its action type.", Update, self.update, destructive=True),
+            ToolSpec("tasks_set_enabled", "Enable or disable task", "Explicitly enable or disable an MCP-owned task.", Enable, self.enable, destructive=True),
+            ToolSpec("tasks_delete", "Delete task", "Permanently delete an MCP-owned task and its history; only when requested.", TaskId, self.delete, destructive=True),
+            ToolSpec("tasks_run", "Run task now", "Execute an enabled MCP-owned task immediately; only when requested.", TaskId, self.run, destructive=True),
+            ToolSpec("tasks_history", "Task history", "Read execution history of an MCP-owned task.", History, self.history, True),
+        ]
+
+    def available(self, spec: ToolSpec, enabled: set[str]) -> bool:
+        return self.configured and f"module:{spec.module}" in enabled and spec.name in enabled
+
+    async def list_tools(self, _context, _params):
+        enabled = await to_thread(self.policy.enabled)
+        return types.ListToolsResult(tools=[spec.tool() for spec in self.tools.values() if self.available(spec, enabled)])
+
+    def schema(self, name):
+        spec = self.tools.get(name)
+        return spec.schema() if spec else None
+
+    async def call(self, _context, params):
+        spec = self.tools.get(params.name)
+        enabled = await to_thread(self.policy.enabled)
+        if spec is None or not self.available(spec, enabled):
+            return self._error("Tool is disabled or unavailable.")
+        try:
+            data = spec.model.model_validate(params.arguments or {})
+            result = await spec.handler(data)
+            return types.CallToolResult(content=[types.TextContent(type="text", text=json.dumps(result, default=str))],
+                                       structuredContent=result)
+        except (ValidationError, ValueError, TaskNotFound, TaskConflict):
+            return self._error("Task request rejected. Check the input, task ownership, script permissions and enabled state.")
+
+    @staticmethod
+    def _error(message: str):
+        return types.CallToolResult(isError=True, content=[types.TextContent(type="text", text=message)])
+
+    def _check_script(self, script):
+        if script is not None and script not in self.allowed_scripts:
+            raise TaskConflict("Script not approved for MCP")
+
+    async def _owned(self, data):
+        task = await self.service.get(str(data.task_id))
+        if task.owner_id != self.actor.id:
+            raise TaskNotFound("Task not found")
+        return task
+
+    async def list(self, data):
+        tasks = await to_thread(self.service.store.list, limit=data.limit, offset=data.offset, owner_id=self.actor.id)
+        return {"tasks": [task.model_dump(mode="json") for task in tasks]}
+
+    async def get(self, data):
+        return (await self._owned(data)).model_dump(mode="json")
+
+    async def create(self, data):
+        self._check_script(data.script)
+        return (await self.service.create(data.task_input(), self.actor)).model_dump(mode="json")
+
+    async def update(self, data):
+        await self._owned(data)
+        self._check_script(data.script)
+        definition = data.task_input()
+        return (await self.service.edit(str(data.task_id), definition, self.actor)).model_dump(mode="json")
+
+    async def enable(self, data):
+        task = await self._owned(data)
+        if data.enabled:
+            self._check_script(task.definition.payload.get("script"))
+        return (await self.service.enable(str(data.task_id), SetEnabled(enabled=data.enabled), self.actor)).model_dump(mode="json")
+
+    async def delete(self, data):
+        await self._owned(data)
+        await self.service.delete(str(data.task_id), self.actor)
+        return {"deleted": True}
+
+    async def run(self, data):
+        task = await self._owned(data)
+        self._check_script(task.definition.payload.get("script"))
+        return (await self.service.run(str(data.task_id), self.actor)).model_dump(mode="json")
+
+    async def history(self, data):
+        await self._owned(data)
+        runs = await self.service.history(str(data.task_id), data.limit, data.offset)
+        return {"runs": [run.model_dump(mode="json") for run in runs]}

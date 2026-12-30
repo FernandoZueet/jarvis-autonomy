@@ -1,7 +1,7 @@
 name: Jarvis Autonomy
 slug: jarvis_autonomy
 description: Local autonomy extensions for Home Assistant.
-version: "0.5.0"
+version: "0.6.0"
 arch:
   - amd64
   - aarch64
@@ -12,7 +12,13 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:brain
 panel_admin: true
-options: {}
+discovery:
+  - mcp
+options:
+  mcp_allowed_scripts: []
 schema:
   bridge_token: password?
   task_token: password?
+  mcp_token: password?
+  mcp_allowed_scripts:
+    - str

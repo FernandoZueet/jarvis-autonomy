@@ -1,0 +1,142 @@
+"""Exercise actual SDK JSON-RPC transport, policy, ownership and authorization."""
+import pytest
+from fastapi.testclient import TestClient
+from jarvis_api.main import create_app
+from jarvis_api.settings import Settings
+
+TOKEN = "m" * 43
+PANEL = {"X-Remote-User-Id": "test-user", "X-Jarvis-Panel": "1"}
+RPC = {"Authorization": "Bearer " + TOKEN, "Accept": "application/json, text/event-stream",
+       "MCP-Protocol-Version": "2025-11-25"}
+URL = "http://local-jarvis-autonomy:8099"
+
+
+def rpc(client, method, params=None):
+    body = {"jsonrpc": "2.0", "id": 1, "method": method}
+    if params is not None:
+        body["params"] = params
+    response = client.post("/mcp", headers=RPC, json=body)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert "result" in result, result
+    return result["result"]
+
+
+def policy(client, key, enabled=True):
+    result = client.patch("/api/v1/mcp/policy/" + key, headers=PANEL, json={"enabled": enabled})
+    assert result.status_code == 200, result.text
+
+
+def call(client, name, arguments):
+    return rpc(client, "tools/call", {"name": name, "arguments": arguments})
+
+
+def test_policy_and_mcp_ownership(tmp_path):
+    settings = Settings(data_dir=tmp_path, mcp_token=TOKEN)
+    with TestClient(create_app(settings), base_url=URL, client=("172.30.32.2", 1234)) as client:
+        result = rpc(client, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                            "clientInfo": {"name": "test", "version": "1"}})
+        assert "tools" in result["capabilities"]
+        assert rpc(client, "tools/list")["tools"] == []
+        assert call(client, "tasks_list", {}).get("isError")
+        policy(client, "module:tasks")
+        for name in ("tasks_create", "tasks_list", "tasks_get", "tasks_set_enabled", "tasks_delete"):
+            policy(client, name)
+        assert len(rpc(client, "tools/list")["tools"]) == 5
+        args = {"name": "MCP test", "schedule_kind": "interval", "interval_seconds": 60}
+        created = call(client, "tasks_create", args)["structuredContent"]
+        assert not created["enabled"]
+        assert call(client, "tasks_create", {**args, "script": "script.unauthorized"}).get("isError")
+        other = client.post("/api/v1/tasks", headers=PANEL, json={
+            "name": "Human task", "schedule": {"kind": "interval", "seconds": 60}}).json()
+        assert call(client, "tasks_get", {"task_id": other["id"]}).get("isError")
+        assert [task["id"] for task in call(client, "tasks_list", {})["structuredContent"]["tasks"]] == [created["id"]]
+        assert call(client, "tasks_set_enabled", {"task_id": created["id"], "enabled": True})["structuredContent"]["enabled"]
+        policy(client, "tasks_create", False)
+        assert call(client, "tasks_create", args).get("isError")
+        assert "tasks_create" not in [tool["name"] for tool in rpc(client, "tools/list")["tools"]]
+        policy(client, "module:tasks", False)
+        assert rpc(client, "tools/list")["tools"] == []
+        assert call(client, "tasks_delete", {"task_id": created["id"]}).get("isError")
+    with TestClient(create_app(settings), base_url=URL, client=("172.30.32.2", 1234)) as client:
+        assert rpc(client, "tools/list")["tools"] == []
+        policy(client, "module:tasks")
+        assert len(rpc(client, "tools/list")["tools"]) == 4
+
+
+def test_endpoint_authorization(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, bridge_token="b"*43, task_token="t"*43, mcp_token=TOKEN))
+    with TestClient(app, base_url=URL, client=("172.30.32.1", 1234)) as client:
+        for token in ("b"*43, "t"*43, ""):
+            assert client.post("/mcp", headers={"Authorization": "Bearer " + token}).status_code == 401
+        assert client.post("/mcp", headers={**RPC, "Origin": "https://attacker.example"}).status_code == 403
+        assert client.post("/mcp", headers={**RPC, "Host": "attacker.example"}).status_code == 403
+        assert client.get("/api/v1/mcp/policy", headers=RPC).status_code == 403
+        assert client.get("/api/v1/bridge/status", headers=RPC).status_code == 401
+    with TestClient(create_app(Settings(data_dir=tmp_path)), base_url=URL) as client:
+        assert client.post("/mcp", headers=RPC).status_code == 404
+    with pytest.raises(ValueError):
+        Settings(task_token=TOKEN, mcp_token=TOKEN)
+
+
+def test_approved_script_permission_revoked_for_scheduled_tasks(tmp_path):
+    import time
+
+    initial = Settings(data_dir=tmp_path, mcp_token=TOKEN, task_token="t"*43,
+                       mcp_allowed_scripts=frozenset({"script.approved"}))
+    with TestClient(create_app(initial), base_url=URL, client=("172.30.32.2", 1234)) as client:
+        for key in ("module:tasks", "tasks_create", "tasks_set_enabled"):
+            policy(client, key)
+        args = {"name": "Approved", "schedule_kind": "interval", "interval_seconds": 60,
+                "script": "script.approved"}
+        created = call(client, "tasks_create", args)["structuredContent"]
+        enabled = call(client, "tasks_set_enabled", {"task_id": created["id"], "enabled": True})["structuredContent"]
+        assert enabled["enabled"]
+    # Revocation survives restart; ownership is retained even without MCP token.
+    app = create_app(Settings(data_dir=tmp_path, task_token="t"*43))
+    with TestClient(app, base_url=URL, client=("172.30.32.2", 1234)) as client:
+        scheduler = app.state.task_service.scheduler
+        scheduler.clock = lambda: enabled["next_run"]
+        client.portal.call(scheduler.wake)
+        for _ in range(50):
+            history = client.get(f"/api/v1/tasks/{created['id']}/runs", headers=PANEL).json()
+            if history and history[0]["status"] == "failed":
+                break
+            time.sleep(0.02)
+        assert history[0]["status"] == "failed"
+        assert app.state.dispatch.pending is None
+
+
+def test_supervisor_discovery_payload_and_removal(tmp_path, monkeypatch):
+    import json
+    from uuid import uuid4
+    from jarvis_api.mcp_tools import discovery
+
+    discovery_id = str(uuid4())
+    requests = []
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_args): pass
+        def read(self, _limit):
+            return json.dumps({"data": {"uuid": discovery_id}}).encode()
+
+    class Opener:
+        def open(self, request, timeout):
+            requests.append(request)
+            return Response()
+
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "supervisor-test-token")
+    monkeypatch.setattr(discovery.socket, "gethostname", lambda: "local-jarvis-autonomy")
+    monkeypatch.setattr(discovery, "build_opener", lambda *_args: Opener())
+    discovery.publish_discovery(tmp_path, TOKEN)
+    assert requests[0].full_url == "http://supervisor/discovery"
+    assert json.loads(requests[0].data) == {"service": "mcp", "config": {
+        "url": URL + "/mcp", "token": TOKEN}}
+    marker = tmp_path / "mcp-discovery.json"
+    assert json.loads(marker.read_text()) == {"uuid": discovery_id}
+    assert TOKEN not in marker.read_text()
+    discovery.publish_discovery(tmp_path, None)
+    assert requests[1].get_method() == "DELETE"
+    assert requests[1].full_url.endswith(discovery_id)
+    assert not marker.exists()

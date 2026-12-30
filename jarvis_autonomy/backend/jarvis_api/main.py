@@ -2,6 +2,8 @@
 from contextlib import asynccontextmanager, suppress
 from asyncio import CancelledError, create_task, to_thread
 from ipaddress import ip_address
+from sqlalchemy import text
+from starlette.routing import Route
 from hmac import compare_digest
 
 from fastapi import FastAPI, Request, Response
@@ -10,14 +12,19 @@ from fastapi.staticfiles import StaticFiles
 
 from .database import initialize_database, make_engine
 from .settings import Settings
-from .panel import SUPERVISOR_INGRESS
+from .panel import SUPERVISOR_INGRESS, PanelActor, _resolve_user
 from .tasks.routes import router as tasks_router, read_json
 from .tasks.dispatch import SCRIPT_HANDLER, DispatchResult, ScriptDispatch
 from .tasks.scheduler import TaskScheduler
 from .tasks.service import TaskService, TEST_HANDLER, record_execution
 from .tasks.store import TaskConflict, TaskNotFound, TaskStore
+from .mcp_tools.policy import ExposurePolicy
+from .mcp_tools.registry import ToolRegistry
+from .mcp_tools.routes import router as mcp_router
+from .mcp_tools.transport import MCPTransport, make_manager, valid_host
+from .mcp_tools.discovery import publish_discovery
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
 NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch")
 
@@ -33,16 +40,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             store = await to_thread(TaskStore, engine)
             dispatch = ScriptDispatch(config.task_token is not None)
             _app.state.dispatch = dispatch
-            scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution, SCRIPT_HANDLER: dispatch.execute})
+            def resolve_mcp():
+                with engine.connect() as conn:
+                    row = conn.execute(text("SELECT id, enabled FROM users WHERE external_subject='mcp:tasks'")).first()
+                if row:
+                    return str(row.id), bool(row.enabled and config.mcp_token)
+                if config.mcp_token:
+                    return _resolve_user(engine, "mcp:tasks", "Jarvis MCP"), True
+                return None, False
+            mcp_id, mcp_configured = await to_thread(resolve_mcp)
+
+            async def execute_script(task, run):
+                if mcp_id is not None and task.owner_id == mcp_id:
+                    if not mcp_configured or task.definition.payload.get("script") not in config.mcp_allowed_scripts:
+                        raise TaskConflict("MCP script authorization revoked")
+                await dispatch.execute(task, run)
+
+            scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution, SCRIPT_HANDLER: execute_script})
             await to_thread(store.recover, scheduler.now())
             _app.state.task_service = TaskService(store, scheduler)
-            worker = create_task(scheduler.serve(recover=False))
-            try:
-                yield
-            finally:
-                worker.cancel()
-                with suppress(CancelledError):
-                    await worker
+            registry = ToolRegistry(ExposurePolicy(engine), _app.state.task_service,
+                PanelActor(mcp_id or "", can_manage_scripts=True), config.mcp_allowed_scripts, mcp_configured)
+            _app.state.mcp_registry = registry
+            manager = make_manager(registry, VERSION)
+            _app.state.mcp_manager = manager
+            async with manager.run():
+                worker = create_task(scheduler.serve(recover=False))
+                discovery = create_task(to_thread(publish_discovery, config.data_dir,
+                    config.mcp_token if mcp_configured else None)) if config.mode == "ingress" else None
+                try:
+                    yield
+                finally:
+                    worker.cancel()
+                    with suppress(CancelledError):
+                        await worker
+                    if discovery:
+                        await discovery
         finally:
             await to_thread(engine.dispose)
 
@@ -60,7 +93,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allowed = peer == SUPERVISOR_INGRESS if config.mode == "ingress" else bool(peer and peer.is_loopback)
         path = request.url.path
         native = any(path == prefix or path.startswith(prefix + "/") for prefix in NATIVE_PREFIXES)
-        if path == BRIDGE_STATUS_PATH or native:
+        if path == "/mcp":
+            if not config.mcp_token:
+                return JSONResponse({"detail": "MCP disabled"}, status_code=404)
+            if request.headers.getlist("origin") or len(request.headers.getlist("host")) != 1 or not valid_host(request.headers.get("host", ""), config.mode):
+                return JSONResponse({"detail": "Forbidden MCP origin or host"}, status_code=403)
+            supplied = request.headers.get("authorization", "")
+            if not supplied.isascii() or not compare_digest(supplied, "Bearer " + config.mcp_token):
+                return JSONResponse({"detail": "Unauthorized"}, status_code=401,
+                    headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
+        elif path == BRIDGE_STATUS_PATH or native:
             token = config.task_token if native else config.bridge_token
             if token is None:
                 return JSONResponse({"detail": "Bridge disabled"}, status_code=404, headers={"Cache-Control": "no-store"})
@@ -83,7 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "version": VERSION, "phase": "native-tasks"}
+        return {"status": "ok", "version": VERSION, "phase": "mcp-tasks"}
 
     @app.get(BRIDGE_STATUS_PATH)
     async def bridge_status() -> dict[str, str | int]:
@@ -102,6 +144,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def invalid_task(_request: Request, _exc: ValueError):
         return JSONResponse({"detail": "Invalid task definition or schedule"}, status_code=422)
 
+    app.include_router(mcp_router)
+    app.router.routes.append(Route("/mcp", MCPTransport(), methods=["POST", "GET", "DELETE"]))
     app.include_router(tasks_router, prefix="/api/v1/tasks")
     app.include_router(tasks_router, prefix="/api/v1/bridge/tasks")
 

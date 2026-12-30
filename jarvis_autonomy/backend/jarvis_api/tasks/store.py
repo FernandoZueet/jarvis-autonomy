@@ -62,11 +62,14 @@ class TaskStore:
         with self.engine.connect() as conn:
             return self._get(conn, task_id)
 
-    def list(self, *, limit: int = 100, offset: int = 0) -> list[Task]:
+    def list(self, *, limit: int = 100, offset: int = 0, owner_id: str | None = None) -> list[Task]:
         if not 1 <= limit <= 200 or offset < 0:
             raise ValueError("Invalid pagination")
         with self.engine.connect() as conn:
-            rows = conn.execute(select(self.tasks).order_by(self.tasks.c.created_at, self.tasks.c.id)
+            query = select(self.tasks)
+            if owner_id is not None:
+                query = query.where(self.tasks.c.owner_id == owner_id)
+            rows = conn.execute(query.order_by(self.tasks.c.created_at, self.tasks.c.id)
                                 .limit(limit).offset(offset)).mappings()
             return [Task.model_validate(dict(row)) for row in rows]
 
