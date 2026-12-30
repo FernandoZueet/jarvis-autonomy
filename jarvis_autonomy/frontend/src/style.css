@@ -11,9 +11,8 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:14px;min-width:0}.field{di
 
 textarea{font:inherit;background:var(--bg);color:inherit;padding:10px;border:1px solid #48616c;border-radius:7px;resize:vertical;width:100%;min-width:0}
 
-.template-editor, .prompt-output { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-.prompt-output { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; }
-.preview-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.template-editor { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.revision-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .prompt-check { display: flex; align-items: center; gap: .5rem; }
 .prompt-check input { width: auto; }
 

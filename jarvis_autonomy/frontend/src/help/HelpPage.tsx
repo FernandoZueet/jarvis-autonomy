@@ -52,7 +52,7 @@ function PromptGuide() {
     <Section title="A saved prompt, from template to action">
       <p className="muted">Define instructions once, render them with live Home Assistant state, and reuse them in scheduled tasks or MCP tools.</p>
       <div className="help-flow" aria-label="Prompt rendering workflow">
-        <div><span className="help-flow-label">In Jarvis</span><strong>Saved prompt</strong><small>Slug + Jinja + variables</small></div>
+        <div><span className="help-flow-label">In Jarvis</span><strong>Saved prompt</strong><small>Slug + Jinja</small></div>
         <span className="help-arrow" aria-hidden="true">→</span>
         <div><span className="help-flow-label">In Home Assistant</span><strong>Render template</strong><small>Live states + supplied data</small></div>
         <span className="help-arrow" aria-hidden="true">→</span>
@@ -65,10 +65,9 @@ function PromptGuide() {
         <Step title="Create a named prompt">
           <p>Open Prompts → New prompt. Use the name Morning briefing and the stable slug <code>morning_briefing</code>. Replace the example sensor with your own entity ID.</p>
           <Snippet label="Jinja template" value={template} />
-          <Snippet label="Optional preview variables (JSON)" value={'{"name":"Alex"}'} />
         </Step>
-        <Step title="Preview and save">
-          <p>Render preview evaluates the draft without invoking the AI. Provide any required variables in the preview. They are not stored with the template. Save when the resulting text is correct.</p>
+        <Step title="Save the prompt">
+          <p>Save the template. Home Assistant renders it when a task or render action runs.</p>
         </Step>
         <Step title="Reuse the slug">
           <p>In Tasks, enter plain text or Jinja directly. Saved prompts also appear as Home Assistant sensors, with the slug as state and the raw template and metadata as attributes. MCP must use shared saved prompts for Jinja.</p>

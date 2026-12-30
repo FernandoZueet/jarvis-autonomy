@@ -1,7 +1,7 @@
 # Jarvis Autonomy
 
 Manage schedules, named prompts, memory, news and MCP tools through Home
-Assistant Ingress. Update both the app and the custom integration to 0.11.1.
+Assistant Ingress. Update both the app and the custom integration to 0.11.2.
 
 1. Start the app. It creates distinct private connection credentials and
    publishes them through authenticated Supervisor discovery.

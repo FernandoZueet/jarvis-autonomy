@@ -4,11 +4,3 @@ export type PromptSummary = {
 };
 export type Prompt = PromptSummary & {template: string};
 export type PromptRevision = Pick<Prompt, "slug" | "name" | "description" | "revision" | "template"> & {created_at: number};
-
-export function parseVariables(value: string): Record<string, unknown> {
-  const result: unknown = JSON.parse(value.trim() || "{}");
-  if (result === null || typeof result !== "object" || Array.isArray(result)) {
-    throw new Error("Variables must be a JSON object.");
-  }
-  return result as Record<string, unknown>;
-}

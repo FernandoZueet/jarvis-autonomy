@@ -36,9 +36,8 @@ Prepare a short summary for {{ variables.name | default('the user') }}.
 ```
 
 The entity IDs in this example must match the local HA installation.
-Choose **Render preview** to evaluate an unsaved draft. The optional JSON
-variables object supplies values under the `variables` namespace, for example
-`{"name": "Fernando"}`. Variables are data, never recursively evaluated as Jinja.
+Save the template directly in the editor. Native and MCP render requests can supply an optional variables object under the `variables` namespace, for example
+`{"name": "Fernando"}`. Variables are data, never recursively evaluated as Jinja. The draft preview API remains available for API clients; it is not part of the panel editor.
 
 Variables are supplied at preview, render, or task execution time. They are not
 persisted with the saved template. For fallback values, use Jinja's

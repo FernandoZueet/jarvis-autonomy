@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Integrated autonomy development — 0.11.1.** This is not a production release or a validated HACS listing.
+**Status: Integrated autonomy development — 0.11.2.** This is not a production release or a validated HACS listing.
 
 ## Scope
 

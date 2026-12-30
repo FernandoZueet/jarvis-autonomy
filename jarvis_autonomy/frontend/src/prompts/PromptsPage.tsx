@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api, errorMessage } from "../api";
 import { dateLabel } from "../tasks/types";
-import { parseVariables } from "./types";
 import type { Prompt, PromptRevision, PromptSummary } from "./types";
 
 const url = (slug: string) => "prompts/" + encodeURIComponent(slug);
@@ -17,8 +16,6 @@ export function PromptsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [variables, setVariables] = useState("{}");
-  const [preview, setPreview] = useState<string | null>(null);
   const [history, setHistory] = useState<PromptRevision[] | null>(null);
   const [deleting, setDeleting] = useState<PromptSummary | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -35,7 +32,7 @@ export function PromptsPage() {
 
   function open(next: Draft | Prompt) {
     const {slug, name, description, template, mcp_enabled, revision} = next;
-    setDraft({slug, name, description, template, mcp_enabled, revision}); setHistory(null); setPreview(null); setVariables("{}"); setDeleting(null); setError(""); setNotice("");
+    setDraft({slug, name, description, template, mcp_enabled, revision}); setHistory(null); setDeleting(null); setError(""); setNotice("");
   }
 
   async function action(work: () => Promise<void>) {
@@ -48,7 +45,6 @@ export function PromptsPage() {
 
   function field<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft(current => current ? {...current, [key]: value} : null);
-    setPreview(null);
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -89,19 +85,9 @@ export function PromptsPage() {
           </div>
         </fieldset>
       </form>
-      <div className="preview-section">
-        <h3>Render preview</h3>
-        <label className="field">Preview variables (JSON)<textarea className="template-editor" rows={3} disabled={busy} value={variables} onChange={e => {setVariables(e.target.value); setPreview(null);}}/><small>Access supplied values using variables.name in Jinja.</small></label>
-        <button disabled={busy || !draft.template.trim()} onClick={() => void action(async () => {
-          setPreview(null);
-          const result = await api<{output: string}>("prompts/preview", {method: "POST", body: JSON.stringify({template: draft.template, variables: parseVariables(variables)})});
-          setPreview(result.output);
-        })}>{busy ? "Working…" : "Render preview"}</button>
-        {preview !== null && <pre className="prompt-output">{preview}</pre>}
-      </div>
-      {history && <div className="preview-section"><h3>Revision history</h3><p className="muted">Restore content into the editor, then save as a new revision.</p>
+      {history && <div className="revision-section"><h3>Revision history</h3><p className="muted">Restore content into the editor, then save as a new revision.</p>
         {history.map(item => <div className="mcp-tool" key={item.revision}><div><strong>Revision {item.revision}</strong><p className="muted">{dateLabel(item.created_at)}</p></div>
-          <button disabled={busy || item.revision === draft.revision} onClick={() => {setDraft({...draft, name:item.name, description:item.description, template:item.template}); setPreview(null); setNotice("Revision loaded into editor. Save to restore.");}}>Restore</button></div>)}</div>}
+          <button disabled={busy || item.revision === draft.revision} onClick={() => {setDraft({...draft, name:item.name, description:item.description, template:item.template}); setNotice("Revision loaded into editor. Save to restore.");}}>Restore</button></div>)}</div>}
     </section>}
     {deleting && <section className="panel confirm" role="alert"><h2>Delete {deleting.name}?</h2><p>Delete this prompt and its revisions. Prompts used by tasks cannot be deleted.</p><div className="actions"><button disabled={busy} onClick={() => setDeleting(null)}>Cancel</button><button className="danger" disabled={busy} onClick={() => void action(async () => {
       await api<void>(url(deleting.slug), {method: "DELETE"}); setDeleting(null); setNotice("Prompt deleted."); setRefresh(n => n + 1);
