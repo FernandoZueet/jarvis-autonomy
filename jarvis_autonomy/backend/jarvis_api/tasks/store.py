@@ -28,6 +28,7 @@ class TaskStore:
         metadata = MetaData()
         self.tasks = Table("tasks", metadata, autoload_with=engine)
         self.runs = Table("task_runs", metadata, autoload_with=engine)
+        self.audit = Table("audit_logs", metadata, autoload_with=engine)
 
     @contextmanager
     def _write(self):
@@ -40,6 +41,16 @@ class TaskStore:
             except BaseException:
                 conn.rollback()
                 raise
+
+    def _audit(self, conn, actor_id: str | None, action: str, task_id: str) -> None:
+        if actor_id is None:
+            return
+        conn.execute(insert(self.audit).values(
+            id=str(uuid4()), actor_user_id=actor_id, action=action,
+            resource_type="task", resource_id=task_id, outcome="accepted"))
+        old = select(self.audit.c.id).order_by(
+            self.audit.c.created_at.desc(), self.audit.c.id.desc()).offset(10_000)
+        conn.execute(delete(self.audit).where(self.audit.c.id.in_(old)))
 
     def _get(self, conn, task_id: str) -> Task:
         row = conn.execute(select(self.tasks).where(self.tasks.c.id == task_id)).mappings().first()
@@ -78,6 +89,7 @@ class TaskStore:
                 id=task_id, definition=definition.model_dump(mode="json"), enabled=enabled,
                 next_run=next_run, created_at=now, updated_at=now, owner_id=actor_id,
                 created_by=actor_id, updated_by=actor_id))
+            self._audit(conn, actor_id, "task.create", task_id)
             return self._get(conn, task_id)
 
     def _assert_idle(self, conn, task_id: str) -> None:
@@ -96,6 +108,7 @@ class TaskStore:
             conn.execute(update(self.tasks).where(self.tasks.c.id == task_id).values(
                 definition=definition.model_dump(mode="json"), next_run=next_run,
                 updated_at=now, updated_by=actor_id))
+            self._audit(conn, actor_id, "task.update", task_id)
             return self._get(conn, task_id)
 
     def set_enabled(self, task_id: str, enabled: bool, now: int,
@@ -107,13 +120,15 @@ class TaskStore:
             next_run = self._next(task.definition, now, True) if enabled else None
             conn.execute(update(self.tasks).where(self.tasks.c.id == task_id).values(
                 enabled=enabled, next_run=next_run, updated_at=now, updated_by=actor_id))
+            self._audit(conn, actor_id, "task.enable" if enabled else "task.disable", task_id)
             return self._get(conn, task_id)
 
-    def delete(self, task_id: str) -> None:
+    def delete(self, task_id: str, *, actor_id: str | None = None) -> None:
         with self._write() as conn:
             self._get(conn, task_id)
             self._assert_idle(conn, task_id)
             conn.execute(delete(self.tasks).where(self.tasks.c.id == task_id))
+            self._audit(conn, actor_id, "task.delete", task_id)
 
     def next_due(self) -> int | None:
         with self.engine.connect() as conn:
@@ -130,7 +145,7 @@ class TaskStore:
             self.runs.c.started_at.desc(), self.runs.c.id.desc()).offset(HISTORY_LIMIT)
         conn.execute(delete(self.runs).where(self.runs.c.id.in_(old)))
 
-    def claim(self, now: int, *, task_id: str | None = None) -> tuple[Task, Run] | None:
+    def claim(self, now: int, *, task_id: str | None = None, actor_id: str | None = None) -> tuple[Task, Run] | None:
         """Claim the next due task, or explicitly request an enabled task manually."""
         with self._write() as conn:
             if task_id is not None:
@@ -165,6 +180,8 @@ class TaskStore:
                           status="skipped" if skipped else "running",
                           detail="misfire" if skipped else None)
             conn.execute(insert(self.runs).values(**values))
+            if task_id is not None:
+                self._audit(conn, actor_id, "task.run", task_id)
             self._prune(conn, task.id)
             return task, Run.model_validate(values)
 

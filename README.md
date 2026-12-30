@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Phase 3a — internal task scheduler.** This is not a production release or a validated HACS listing.
+**Status: Phase 3b — task management in test mode.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -33,11 +33,16 @@ commit messages and release notes are maintained in English.
 - Internal task scheduling domain, durable time triggers, execution history, and
   single-worker dispatch with crash recovery. See [Task Scheduler](docs/Task-Scheduler.md).
 
-No scheduling UI, task write API, active scheduler process, Home Assistant task
-dispatch, login, MCP sessions, AI calls or feed fetcher are exposed in this phase.
+- Task management panel and authenticated Ingress API with creation, editing,
+  enable/disable, deletion, manual runs and history. Only the side-effect-free
+  test action is available; a single scheduler worker records actual runs.
+- Home Assistant user identity mapping and bounded audit history for panel mutations.
+
+No Home Assistant task dispatch, separate login, MCP sessions, AI calls or feed
+fetcher are exposed in this phase.
 The app bridge remains compatible with the existing 0.2.0 integration.
 
 ## Local development
 
-See [Development](docs/Development.md) and [Home Assistant Integration](docs/Home-Assistant-Integration.md). The dashboard only reports real backend
-health; features listed as planned are not available yet.
+See [Development](docs/Development.md) and [Home Assistant Integration](docs/Home-Assistant-Integration.md). The panel reports real backend health and execution history. Features listed as
+planned are not available yet.

@@ -1,22 +1,25 @@
-# Task scheduler — phase 3a
+# Task scheduler — phase 3b
 
-This phase implements a reusable internal Python scheduling domain, not an
-active Home Assistant automation service. Installing app 0.3.0 migrates the
-database and preserves the existing read-only bridge. It does not start a
-scheduler worker or execute any Home Assistant action. The companion
-integration remains at 0.2.0 (bridge protocol version 1).
+App 0.4.0 runs the scheduling domain and exposes a task management panel in
+test mode. The worker's sole registered action, `system.record`, succeeds by
+recording execution history; it cannot call Home Assistant, the AI, the shell,
+or external networks. The companion integration remains at 0.2.0
+(bridge protocol version 1). Existing databases are migrated in place.
 
 ## Components
 
 - `tasks.models`: Pydantic definitions and timezone-aware scheduling.
 - `tasks.store`: SQLAlchemy repository, atomic occurrence claims, CRUD,
   enable/disable, upcoming occurrence, execution history and recovery.
+- `tasks.service` and `tasks.routes`: shared application service and versioned
+  panel API; only test task definitions can be written.
 - `tasks.scheduler`: asyncio worker with an explicit handler registry,
   one concurrent execution and timeout handling. No dynamically imported
   handlers, shell commands, executable templates or untrusted Python.
 - Migration `0003_task_scheduler` adds the task and execution tables to the
   existing SQLite database. Owner, creator and updater references reserve
-  identity associations; they do not yet implement authorization.
+  identity associations. Panel mutations populate them with the authenticated
+  Home Assistant identity.
 
 ## Schedule semantics
 
@@ -46,7 +49,7 @@ the scheduled occurrence. A completed one-off needs a new future date to re-enab
 - Default misfire policy: skip an occurrence more than 60 seconds late.
   Optional `run_once` coalesces missed occurrences into a single execution, only
   if the oldest pending occurrence is at most 24 hours old. No backlog replay.
-- Handler timeout is 30 seconds by default, configurable from 1 to 120 seconds.
+- Handler timeout is 30 seconds for test tasks; the internal model supports 1 to 120 seconds.
   A timeout or cancellation cannot guarantee that an external side effect was
   reversed. Handlers must be asynchronous and cancellation-cooperative.
 - Disabling prevents new claims but does not abort an already running handler.
@@ -58,15 +61,53 @@ the scheduled occurrence. A completed one-off needs a new future date to re-enab
   occurrence or a wake signal, checking the wall clock at most every 60 seconds
   while idle. Blocking SQLite access is offloaded to a thread from the worker.
 
-## Integration contract
+## Panel and API
 
-Use a single scheduler instance in one process. Before starting it, register only
-trusted handler functions. The eventual application service must authorize every
-mutation, validate action-specific payloads, enforce execution policy, audit the
-actor, and wake the worker after a committed mutation. The repository is internal;
-it is not an authorization boundary. No external task API or MCP tool is registered
-yet. Native Home Assistant action, event, conditions and AI dispatch are subsequent
-steps. Resource usage has not yet been profiled on a real HA host.
+Open Jarvis Autonomy from Home Assistant. Create a task using an interval, a
+one-time date or a cron expression. Enable the task, select **Run now** to
+record a manual test, or wait until its scheduled time and refresh the list.
+**History** displays real persisted outcomes. A new task is disabled by default.
+
+All routes below use the relative Ingress URL and require the authenticated
+Home Assistant user context (or the explicit loopback-only development mode).
+Mutation requests require the custom `X-Jarvis-Panel: 1` header, reject
+cross-site fetches, and use JSON for requests with a body. Bodies are limited
+to 32 KiB. No CORS is enabled. The read-only bridge token is not accepted
+as panel authentication.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /api/v1/tasks | List (limit, offset) |
+| POST | /api/v1/tasks | Create disabled task |
+| GET | /api/v1/tasks/{id} | Retrieve |
+| PUT | /api/v1/tasks/{id} | Update definition |
+| PATCH | /api/v1/tasks/{id}/enabled | Enable or disable |
+| DELETE | /api/v1/tasks/{id} | Delete task and history |
+| GET | /api/v1/tasks/{id}/runs | Read history (limit, offset) |
+| POST | /api/v1/tasks/{id}/runs | Run enabled test task now |
+
+A create or update accepts only name, schedule and misfire policy. Handler
+name and payload are set by the application service; arbitrary actions cannot
+be injected. Requests to execute while the worker is busy return 409 instead
+of creating an unbounded queue. Application mutations use the same repository
+and audit records in the same transaction. The most recent 10,000 accepted
+panel audit entries are retained. Invalid input and failed authorization are
+not automatically added to audit storage.
+
+The current policy is a shared test workspace for authenticated Ingress users,
+not role-based authorization. User IDs are read only from trusted Supervisor
+requests, mapped into the existing users table and used for ownership and audit.
+Unknown Ingress identities and disabled local users are denied; in development,
+a synthetic local identity is used. Do not interpret panel_admin as a general
+administrative authorization API. Per-role and per-resource permissions, native
+Home Assistant actions, real execution, MCP, events and AI dispatch are
+subsequent steps. No new privileged HA access is requested by this release.
+
+Use a single scheduler instance in one process. The eventual production action
+service must enforce action-specific authorization, validation and execution
+policy before dispatching real effects. The repository is internal; it is not
+an authorization boundary. Resource usage has not yet been profiled on a
+real HA host.
 
 ## Tests
 
@@ -78,4 +119,5 @@ PYTHONPATH=jarvis_autonomy/backend python -m pytest jarvis_autonomy/tests
 
 Coverage includes phase-2 database migration, timezone-aware cron, validation,
 CRUD, manual execution, one-off completion, coalescing, concurrent claims,
-bounded history, dispatch failures, timeouts, cancellation and restart recovery.
+bounded history, dispatch failures, timeouts, cancellation and restart recovery, plus panel identity, CSRF
+protection, API validation, audit, manual runs and automatic test executions.

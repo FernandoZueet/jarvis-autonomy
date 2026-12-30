@@ -1,8 +1,7 @@
 # Home Assistant integration
 
 **Development branch, not released.** This phase targets Home Assistant
-2026.12 or newer. The integration and app must be installed from the same
-development revision. The version floor is a target, not a verified support
+2026.12 or newer. The 0.2.0 integration is compatible with the 0.4.0 app via bridge protocol 1. The version floor is a target, not a verified support
 matrix. Home Assistant OS and HACS installation tests are required before
 merging this implementation to main.
 

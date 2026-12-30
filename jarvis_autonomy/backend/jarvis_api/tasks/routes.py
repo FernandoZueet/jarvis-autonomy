@@ -1,0 +1,83 @@
+"""Versioned panel API. The bridge token cannot access these routes."""
+from typing import Annotated, TypeVar
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ValidationError
+
+from ..panel import PanelActor, panel_actor
+from .models import Run, Task
+from .service import SetEnabled, TaskInput, TaskService
+
+router = APIRouter(prefix="/api/v1/tasks", tags=["tasks"])
+Actor = Annotated[PanelActor, Depends(panel_actor)]
+T = TypeVar("T", bound=BaseModel)
+MAX_BODY = 32_768
+
+
+def service(request: Request) -> TaskService:
+    return request.app.state.task_service
+
+
+Service = Annotated[TaskService, Depends(service)]
+
+
+async def read_json(request: Request, cls: type[T]) -> T:
+    """Bound request bytes before parsing and avoid returning raw user input."""
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Expected application/json")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_BODY:
+            raise HTTPException(413, "Request body too large")
+        body.extend(chunk)
+    try:
+        return cls.model_validate_json(body)
+    except ValidationError as exc:
+        errors = exc.errors(include_url=False, include_context=False, include_input=False)
+        raise HTTPException(422, errors) from None
+
+
+@router.get("")
+async def list_tasks(_actor: Actor, svc: Service,
+                     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+                     offset: Annotated[int, Query(ge=0, le=1000)] = 0) -> list[Task]:
+    return await svc.list(limit, offset)
+
+
+@router.post("", status_code=201)
+async def create_task(request: Request, actor: Actor, svc: Service) -> Task:
+    return await svc.create(await read_json(request, TaskInput), actor)
+
+
+@router.get("/{task_id}")
+async def get_task(task_id: UUID, _actor: Actor, svc: Service) -> Task:
+    return await svc.get(str(task_id))
+
+
+@router.put("/{task_id}")
+async def edit_task(task_id: UUID, request: Request, actor: Actor, svc: Service) -> Task:
+    return await svc.edit(str(task_id), await read_json(request, TaskInput), actor)
+
+
+@router.patch("/{task_id}/enabled")
+async def set_enabled(task_id: UUID, request: Request, actor: Actor, svc: Service) -> Task:
+    return await svc.enable(str(task_id), await read_json(request, SetEnabled), actor)
+
+
+@router.delete("/{task_id}", status_code=204)
+async def delete_task(task_id: UUID, actor: Actor, svc: Service) -> Response:
+    await svc.delete(str(task_id), actor)
+    return Response(status_code=204)
+
+
+@router.get("/{task_id}/runs")
+async def get_history(task_id: UUID, _actor: Actor, svc: Service,
+                      limit: Annotated[int, Query(ge=1, le=100)] = 50,
+                      offset: Annotated[int, Query(ge=0, le=100)] = 0) -> list[Run]:
+    return await svc.history(str(task_id), limit, offset)
+
+
+@router.post("/{task_id}/runs", status_code=201)
+async def run_task(task_id: UUID, actor: Actor, svc: Service) -> Run:
+    return await svc.run(str(task_id), actor)

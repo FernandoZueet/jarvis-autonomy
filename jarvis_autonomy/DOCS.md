@@ -1,3 +1,9 @@
 # Jarvis Autonomy
 
-Development task scheduler foundation and integration bridge. The health dashboard is available through Ingress. The optional bridge_token enables an authenticated read-only status endpoint for the companion Home Assistant integration. Task scheduling is implemented internally; no task execution, task management UI, AI calls or MCP tools are exposed yet. Persistent data is stored in /data/jarvis. See the repository integration guide for setup and security limitations.
+Task management in test mode is available through Ingress. Create, enable,
+disable, edit, delete and manually run tasks; view execution history. The only
+available action records a test execution and cannot call Home Assistant or AI.
+The optional bridge_token enables the authenticated read-only status endpoint
+for the existing 0.2.0 companion integration. No MCP tools are exposed yet.
+Persistent data is stored in /data/jarvis. See the repository documentation
+for setup and security limitations.

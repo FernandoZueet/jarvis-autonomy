@@ -5,7 +5,7 @@ import logging
 import time
 
 from .models import Run, Task
-from .store import TaskStore
+from .store import TaskConflict, TaskStore
 
 _LOG = logging.getLogger(__name__)
 Handler = Callable[[Task, Run], Awaitable[None]]
@@ -27,11 +27,14 @@ class TaskScheduler:
         """Call on the event-loop thread after a committed task mutation."""
         self._wake.set()
 
-    async def run_one(self, task_id: str | None = None) -> Run | None:
-        # Limit all scheduled and manual dispatch to one at a time.
+    async def run_one(self, task_id: str | None = None, *, actor_id: str | None = None,
+                      wait: bool = True) -> Run | None:
+        # Limit all dispatch to one at a time; reject rather than queue manual calls.
+        if not wait and self._lock.locked():
+            raise TaskConflict("Scheduler is busy; try again")
         async with self._lock:
             # Shield a durable claim: cancellation must not lose the claimed run.
-            claim = asyncio.create_task(asyncio.to_thread(self.store.claim, self.now(), task_id=task_id))
+            claim = asyncio.create_task(asyncio.to_thread(self.store.claim, self.now(), task_id=task_id, actor_id=actor_id))
             try:
                 claimed = await asyncio.shield(claim)
             except asyncio.CancelledError:
@@ -66,9 +69,10 @@ class TaskScheduler:
             await asyncio.to_thread(self.store.finish, run.id, finished_at, status, detail)
             return run.model_copy(update={"status": status, "detail": detail, "finished_at": finished_at})
 
-    async def serve(self) -> None:
+    async def serve(self, *, recover: bool = True) -> None:
         """Run only in the sole scheduler process; cancel for graceful shutdown."""
-        await asyncio.to_thread(self.store.recover, self.now())
+        if recover:
+            await asyncio.to_thread(self.store.recover, self.now())
         while True:
             self._wake.clear()
             try:

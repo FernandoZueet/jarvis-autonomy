@@ -73,7 +73,11 @@ default without assessing whether a narrower adapter is possible.
 
 The initial database reserves users, roles, permissions, relationships, key
 digests and audit records; it creates no login credentials or default privileged
-user. Future resources will use owner_id, created_by and updated_by as applicable.
+user. The test-mode panel maps trusted HA user IDs to local users and records
+owner, creator and updater references plus accepted mutation audits. It does not
+grant roles or implement per-resource authorization. See the task scheduler
+guide for the current shared test-workspace policy. Future real effects require
+a stronger policy.
 All mutation paths must pass the same authorization policy. A disabled MCP module
 or tool is removed from discovery and enforced at execution time for cached
 clients as well. Internal module availability is separate from tool exposure.

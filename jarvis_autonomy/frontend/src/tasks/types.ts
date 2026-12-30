@@ -1,0 +1,43 @@
+export type Schedule =
+  | { kind: "once"; at: string }
+  | { kind: "interval"; seconds: number }
+  | { kind: "cron"; expression: string; timezone: string };
+
+export type TaskInput = {
+  name: string;
+  schedule: Schedule;
+  misfire: "skip" | "run_once";
+};
+
+export type Task = {
+  id: string;
+  definition: TaskInput & { handler: string };
+  enabled: boolean;
+  next_run: number | null;
+};
+
+export type Run = {
+  id: string;
+  scheduled_at: number | null;
+  started_at: number;
+  finished_at: number | null;
+  status: "running" | "succeeded" | "failed" | "skipped" | "interrupted" | "timed_out";
+  detail: string | null;
+};
+
+export function dateLabel(seconds: number | null): string {
+  if (seconds === null) return "—";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" }).format(seconds * 1000);
+}
+
+export function scheduleLabel(schedule: Schedule): string {
+  if (schedule.kind === "once") return `Once · ${dateLabel(Date.parse(schedule.at) / 1000)}`;
+  if (schedule.kind === "cron") return `${schedule.expression} · ${schedule.timezone}`;
+  for (const [unit, divisor] of [["day", 86400], ["hour", 3600], ["minute", 60]] as const) {
+    if (schedule.seconds % divisor === 0) {
+      const amount = schedule.seconds / divisor;
+      return `Every ${amount} ${unit}${amount === 1 ? "" : "s"}`;
+    }
+  }
+  return `Every ${schedule.seconds} seconds`;
+}
