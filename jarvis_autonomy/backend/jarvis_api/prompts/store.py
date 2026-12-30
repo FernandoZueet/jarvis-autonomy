@@ -1,5 +1,7 @@
 """Bounded prompt repository; slugs are stable references."""
 import time
+import hashlib
+import json
 
 from sqlalchemy import text
 from ..tasks.store import TaskConflict, TaskNotFound
@@ -37,6 +39,16 @@ class PromptStore:
             sql += " WHERE mcp_enabled=1"
         with self.store.engine.connect() as conn:
             return [{**dict(row), "mcp_enabled": bool(row["mcp_enabled"])} for row in conn.execute(text(sql + " ORDER BY name COLLATE NOCASE,slug LIMIT 100")).mappings()]
+
+    def entity_snapshot(self, previous: str | None = None):
+        """Return all current prompts in a single consistent authenticated snapshot."""
+        with self.store.engine.connect() as conn:
+            prompts = [{**{key: row[key] for key in Prompt.model_fields},
+                        "mcp_enabled": bool(row["mcp_enabled"])}
+                       for row in conn.execute(text("SELECT * FROM prompts ORDER BY slug LIMIT 100")).mappings()]
+        revision = hashlib.sha256(json.dumps(prompts, sort_keys=True, separators=(",", ":"),
+                                             ensure_ascii=False).encode()).hexdigest()
+        return {"revision": revision, "prompts": None if revision == previous else prompts}
 
     def _snapshot(self, conn, slug, actor):
         conn.execute(text("INSERT INTO prompt_revisions(slug,revision,name,description,template,created_at,created_by) "

@@ -117,6 +117,12 @@ class TaskStore:
             if task.enabled and task.definition.handler != definition.handler:
                 raise TaskConflict("Disable the task before changing its action")
             self._check_prompt_reference(conn, definition)
+            # A panel edit must not silently convert an MCP-owned task into arbitrary
+            # Jinja that the execution authorization would subsequently reject.
+            if (any(marker in (definition.payload.get("prompt") or "") for marker in ("{{", "{%", "{#"))
+                    and conn.execute(text("SELECT 1 FROM users WHERE id=:owner AND external_subject='mcp:tasks'"),
+                                     {"owner": task.owner_id}).first()):
+                raise TaskConflict("MCP-owned tasks cannot use inline Jinja; create a new task in the panel instead")
             # Preserve the pending occurrence when editing non-schedule fields.
             next_run = (task.next_run if task.definition.schedule == definition.schedule
                         and not isinstance(definition.schedule, StateTrigger)

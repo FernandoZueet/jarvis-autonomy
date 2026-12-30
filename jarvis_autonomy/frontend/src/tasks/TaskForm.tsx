@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Schedule, Task, TaskInput, TargetInventory } from "./types";
 import { api } from "../api";
-import { parseVariables } from "../prompts/types";
-import type { PromptSummary } from "../prompts/types";
+import type { Prompt } from "../prompts/types";
 
 function localDate(value: Date): string {
   const date = new Date(value.getTime() - value.getTimezoneOffset() * 60_000);
@@ -27,18 +26,17 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
       .catch(() => { if (!controller.signal.aborted) setInventoryError(true); });
     return () => controller.abort();
   }, []);
-  const [savedPrompts, setSavedPrompts] = useState<PromptSummary[]>([]);
-  const [promptSource, setPromptSource] = useState(initial?.payload.prompt_slug ? "saved" : "text");
-  const [promptSlug, setPromptSlug] = useState(initial?.payload.prompt_slug ?? "");
-  const [variables, setVariables] = useState(JSON.stringify(initial?.payload.variables ?? {}, null, 2));
-  useEffect(() => {
-    const controller = new AbortController();
-    api<PromptSummary[]>("prompts", {signal: controller.signal})
-      .then(data => { if (!controller.signal.aborted) setSavedPrompts(data); })
-      .catch(() => { if (!controller.signal.aborted) setSavedPrompts([]); });
-    return () => controller.abort();
-  }, []);
   const [prompt, setPrompt] = useState(initial?.payload.prompt ?? "");
+  const legacySlug = initial?.payload.prompt_slug;
+  const [legacyStatus, setLegacyStatus] = useState(legacySlug ? "loading" : "ready");
+  useEffect(() => {
+    if (!legacySlug) return;
+    const controller = new AbortController();
+    api<Prompt>("prompts/" + encodeURIComponent(legacySlug), {signal: controller.signal})
+      .then(data => { if (!controller.signal.aborted) { setPrompt(data.template); setLegacyStatus("ready"); } })
+      .catch(() => { if (!controller.signal.aborted) setLegacyStatus("error"); });
+    return () => controller.abort();
+  }, [legacySlug]);
   const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<Schedule["kind"]>(schedule?.kind ?? "interval");
   const [seconds, setSeconds] = useState(String(schedule?.kind === "interval" ? schedule.seconds : 60));
@@ -88,14 +86,13 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     } else {
       next = { kind, expression: expression.trim(), timezone: timezone.trim() };
     }
-    if (promptSource === "saved" && !promptSlug) { setFormError("Select a saved prompt."); return; }
-    if (target && promptSource === "text" && !prompt.trim()) { setFormError("A destination requires a prompt."); return; }
+    if (legacyStatus !== "ready") return;
+    if (target && !prompt.trim()) { setFormError("A destination requires a prompt."); return; }
     if (isSatellite && !message.trim()) { setFormError("Enter an opening message."); return; }
-    let source: Partial<TaskInput> = {};
-    try {
-      source = promptSource === "saved" ? {prompt_slug: promptSlug, variables: parseVariables(variables)}
-        : prompt.trim() ? {prompt: prompt.trim()} : {};
-    } catch { setFormError("Variables must be a valid JSON object."); return; }
+    const jinja = ["{{", "{%", "{#"].some(marker => prompt.includes(marker));
+    if (!jinja && prompt.trim().length > 3000) { setFormError("Plain text must not exceed 3000 characters."); return; }
+    const source: Partial<TaskInput> = prompt.trim() ? {prompt: prompt.trim(),
+      ...(jinja && initial?.payload.variables ? {variables: initial.payload.variables} : {})} : {};
     onSave({ name: name.trim(), schedule: next, misfire: kind === "state" ? "skip" : misfire, ...source,
       ...(target === "__default_ai_task__" ? {use_default_ai_task: true} : target ? {target} : {}), ...(isSatellite ? {message: message.trim()} : {}) });
   }
@@ -114,14 +111,10 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
           <optgroup label="Start voice conversation">{inventory.targets.filter(id => id.startsWith("assist_satellite.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
         </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Satellites use their own Assist pipeline."}</small></label>
         {isSatellite && <label className="field">Opening message<textarea required rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Would you like to hear the news?" /><small>This is spoken before listening for your answer.</small></label>}
-        <label className="field">Prompt source<select value={promptSource} onChange={e => setPromptSource(e.target.value)}><option value="text">Text or Jinja</option><option value="saved">Saved prompt (Jinja)</option></select></label>
-        {promptSource === "saved" ? <>
-          <label className="field">Saved prompt<select required value={promptSlug} onChange={e => setPromptSlug(e.target.value)}>
-            <option value="">Select a prompt</option>{promptSlug && !savedPrompts.some(item => item.slug === promptSlug) && <option value={promptSlug}>{promptSlug}</option>}
-            {savedPrompts.map(item => <option key={item.slug} value={item.slug}>{item.name} · {item.slug}</option>)}
-          </select><small>The latest revision is rendered when this task runs.</small></label>
-          <label className="field">Variables (JSON)<textarea className="template-editor" rows={3} value={variables} onChange={e => setVariables(e.target.value)}/></label>
-        </> : <label className="field">{isSatellite ? "AI context / prompt" : "AI prompt"}<textarea rows={5} maxLength={3000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>{isSatellite ? "Text or Jinja context passed to the satellite conversation agent." : "Plain text or Jinja; templates render in Home Assistant at execution. Leave empty for a history-only test."}</small></label>}
+        <label className="field">{isSatellite ? "AI context / prompt" : "AI prompt"}<textarea className="template-editor" rows={5} maxLength={8000} value={prompt} disabled={legacyStatus !== "ready"} onChange={e => setPrompt(e.target.value)} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>Plain text or Jinja rendered in Home Assistant at execution. Plain text and rendered output: up to 3000 characters. Templates: up to 8000.</small></label>
+        {legacyStatus === "loading" && <p className="muted" role="status">Loading the previous saved prompt…</p>}
+        {legacyStatus === "error" && <p className="error" role="alert">Unable to load the previous saved prompt. Cancel and try again.</p>}
+        {legacySlug && legacyStatus === "ready" && <p className="muted">Saving copies the current template into this task. Future edits to the saved prompt will not affect this copy.</p>}
         <label className="field">Schedule<select value={kind} onChange={e => setKind(e.target.value as Schedule["kind"])}>
           <option value="interval">Recurring interval</option><option value="once">One time</option><option value="cron">Cron expression</option><option value="state">Home Assistant state change</option>
         </select></label>
@@ -162,7 +155,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
         </select></label>}
         {formError && <p className="error" role="alert">{formError}</p>}
         {!task && <p className="muted">New tasks are disabled until you enable them.</p>}
-        <div className="actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit">{busy ? "Saving…" : "Save task"}</button></div>
+        <div className="actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={legacyStatus !== "ready"}>{busy ? "Saving…" : "Save task"}</button></div>
       </fieldset>
     </form>
   </section>;

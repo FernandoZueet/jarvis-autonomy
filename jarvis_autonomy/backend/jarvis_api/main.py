@@ -6,7 +6,7 @@ from sqlalchemy import text
 from starlette.routing import Route
 from hmac import compare_digest
 
-from fastapi import FastAPI, Request, Response, Depends
+from fastapi import FastAPI, Request, Response, Depends, Query
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -35,9 +35,9 @@ from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
 from .mcp_tools.discovery import publish_discovery, publish_native_discovery, supervisor_available
 
-VERSION = "0.10.1"
+VERSION = "0.11.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
-NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
+NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/prompt-entities", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings.from_env()
@@ -223,6 +223,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module_router, module in ((memory_router, "memory"), (news_router, "news")):
         app.include_router(module_router, prefix=f"/api/v1/{module}")
         app.include_router(module_router, prefix=f"/api/v1/bridge/{module}")
+
+    @app.get("/api/v1/bridge/prompt-entities")
+    async def prompt_entities(revision: str | None = Query(default=None, pattern=r"^[a-f0-9]{64}$")):
+        return await to_thread(app.state.prompt_store.entity_snapshot, revision)
 
     @app.get("/api/v1/stats", dependencies=[Depends(panel_actor)])
     @app.get("/api/v1/bridge/stats")

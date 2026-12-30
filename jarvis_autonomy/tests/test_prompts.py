@@ -95,3 +95,38 @@ def test_revision_retention(tmp_path):
         revisions = client.get(BASE + "/weather/revisions", headers=PANEL).json()
         assert len(revisions) == 20
         assert revisions[0]["revision"] == 22 and revisions[-1]["revision"] == 3
+
+
+def test_entity_snapshot_and_authentication(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, task_token=TOKEN, bridge_token="b"*43))
+    with TestClient(app, client=("172.30.32.2", 1234)) as client:
+        path = "/api/v1/bridge/prompt-entities"
+        bridge = {"Authorization": "Bearer " + TOKEN, "X-Jarvis-Instance": app.state.instance_id}
+        assert client.get(path, headers=PANEL).status_code == 401
+        assert client.get(path, headers={**bridge, "Authorization": "Bearer " + "b"*43}).status_code == 401
+        assert client.get(path, headers={**bridge, "X-Jarvis-Instance": "wrong"}).status_code == 403
+        empty = client.get(path, headers=bridge).json()
+        assert empty["prompts"] == []
+        created = client.post(BASE, headers=PANEL, json=BODY).json()
+        first = client.get(path, headers=bridge).json()
+        assert first["prompts"] == [created]
+        assert first["revision"] != empty["revision"]
+        assert client.get(path, headers=bridge, params={"revision": first["revision"]}).json()["prompts"] is None
+        updated = client.put(BASE + "/weather", headers=PANEL, json={
+            "name": "New weather", "template": "New {{ 2 }}", "revision": 1}).json()
+        second = client.get(path, headers=bridge, params={"revision": first["revision"]}).json()
+        assert second["prompts"] == [updated] and second["revision"] != first["revision"]
+        assert client.delete(BASE + "/weather", headers=PANEL).status_code == 204
+        assert client.get(path, headers=bridge, params={"revision": second["revision"]}).json()["prompts"] == []
+
+
+def test_inline_jinja_saved_as_text(tmp_path):
+    with TestClient(create_app(Settings(data_dir=tmp_path)), client=("172.30.32.2", 1234)) as client:
+        path = "/api/v1/tasks"
+        data = {"name": "Inline", "schedule": {"kind": "interval", "seconds": 60},
+                "prompt": "Hello {{ variables.name }}", "variables": {"name": "Fernando"}}
+        response = client.post(path, headers=PANEL, json=data)
+        assert response.status_code == 201, response.text
+        assert response.json()["definition"]["payload"] == {"prompt": data["prompt"], "variables": data["variables"]}
+        assert client.post(path, headers=PANEL, json={**data, "prompt": "x"*3001, "variables": {}}).status_code == 409
+        assert client.post(path, headers=PANEL, json={**data, "prompt": "{# " + "x"*4000 + " #}Hello"}).status_code == 201

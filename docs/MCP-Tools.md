@@ -32,7 +32,7 @@ validation. Do not expose the internal endpoint to the internet.
 | tasks_run | Execute an enabled task immediately |
 | tasks_history | Read execution history |
 
-Tool and module switches persist in SQLite. Disabled tools are omitted from
+Tool and module switches persist in SQLite. Switching a module on enables all its tools; switching it off disables all of them atomically. Individual tool switches can then refine exposure. Disabled tools are omitted from
 discovery and refused on every invocation, even if the client cached them.
 Home Assistant 2026.12 refreshes its tool discovery periodically (30 minutes);
 reload the MCP Client integration to refresh sooner. Revocation at the server

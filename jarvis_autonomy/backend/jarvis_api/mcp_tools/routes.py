@@ -31,5 +31,8 @@ async def set_policy(key: str, request: Request, actor: Actor):
     if key not in registry.tools and key not in {f"module:{spec.module}" for spec in registry.tools.values()}:
         raise HTTPException(404, "Unknown exposure key")
     data = await read_json(request, SetEnabled)
-    await to_thread(registry.policy.set, key, data.enabled, actor.id)
+    keys = [key]
+    if key.startswith("module:"):
+        keys.extend(spec.name for spec in registry.tools.values() if spec.module == key.removeprefix("module:"))
+    await to_thread(registry.policy.set_many, keys, data.enabled, actor.id)
     return await state(registry)

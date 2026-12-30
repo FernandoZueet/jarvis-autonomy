@@ -4,15 +4,15 @@ import json
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
-from custom_components.jarvis_autonomy.api import BridgeClient
+from custom_components.jarvis_autonomy.api import BridgeClient, BridgeError
 from custom_components.jarvis_autonomy.coordinator import JarvisCoordinator
-from custom_components.jarvis_autonomy.sensor import DESCRIPTIONS, JarvisStatistic
+from custom_components.jarvis_autonomy.sensor import DESCRIPTIONS, JarvisStatistic, JarvisPromptSensor, async_setup_entry
 from custom_components.jarvis_autonomy.binary_sensor import JarvisOnlineSensor
 
 
@@ -92,3 +92,61 @@ class StatisticsTests(IsolatedAsyncioTestCase):
         self.assertFalse(sensors["failed_tasks"].available)
         self.assertFalse(sensors["next_execution"].available)
         self.assertTrue(JarvisOnlineSensor(self.coordinator).is_on)
+
+    async def test_prompt_snapshot_availability_and_deletion(self):
+        prompt = {"slug": "morning", "name": "Morning", "description": "Briefing",
+                  "template": "{{ now() }}", "mcp_enabled": False, "revision": 1,
+                  "owner_id": None, "created_at": 1, "updated_at": 1}
+        bridge = MagicMock()
+        bridge.async_request = AsyncMock(return_value={"revision": "a"*64, "prompts": [prompt]})
+        self.coordinator.task_client = bridge
+        await self.coordinator.async_config_entry_first_refresh()
+        sensor = JarvisPromptSensor(self.coordinator, "morning")
+        self.assertTrue(sensor.available)
+        self.assertEqual(sensor.native_value, "morning")
+        self.assertEqual(sensor.extra_state_attributes, {k: v for k, v in prompt.items() if k != "slug"})
+        self.assertIn("template", sensor._unrecorded_attributes)
+        bridge.async_request.return_value = {"revision": "a"*64, "prompts": None}
+        await self.coordinator.async_refresh()
+        bridge.async_request.assert_awaited_with("GET", "prompt-entities?revision=" + "a"*64)
+        self.assertTrue(sensor.available)
+        bridge.async_request.side_effect = BridgeError("temporary outage")
+        await self.coordinator.async_refresh()
+        self.assertFalse(sensor.available)
+        self.assertIn("morning", self.coordinator.prompt_entities)
+        bridge.async_request.side_effect = None
+        bridge.async_request.return_value = {"revision": "b"*64, "prompts": []}
+        await self.coordinator.async_refresh()
+        self.assertFalse(sensor.available)
+        self.assertEqual(self.coordinator.prompt_entities, {})
+
+    async def test_dynamic_prompt_entities_reconcile_registry(self):
+        await self.coordinator.async_config_entry_first_refresh()
+        self.entry.runtime_data = self.coordinator
+        self.entry.entry_id = "test-entry"
+        self.coordinator.prompts_available = True
+        self.coordinator.prompt_entities = {"morning": {}}
+        add = MagicMock()
+        registry = MagicMock()
+        stale = SimpleNamespace(domain="sensor", unique_id=f"{self.instance_id}_prompt_stale",
+                                entity_id="sensor.stale")
+        with patch("custom_components.jarvis_autonomy.sensor.er.async_get", return_value=registry), patch(
+                "custom_components.jarvis_autonomy.sensor.er.async_entries_for_config_entry",
+                return_value=[stale]) as entries:
+            await async_setup_entry(self.hass, self.entry, add)
+            registry.async_remove.assert_called_once_with("sensor.stale")
+            self.assertEqual([sensor.slug for sensor in add.call_args.args[0]], ["morning"])
+            registry.async_remove.reset_mock()
+            add.reset_mock()
+            entries.return_value = [SimpleNamespace(domain="sensor", unique_id=f"{self.instance_id}_prompt_morning",
+                                                    entity_id="sensor.morning")]
+            self.coordinator.prompts_available = False
+            self.coordinator.async_update_listeners()
+            registry.async_remove.assert_not_called()
+            add.assert_not_called()
+            self.coordinator.prompts_available = True
+            self.coordinator.prompt_entities = {"evening": {}}
+            self.coordinator.async_update_listeners()
+            registry.async_remove.assert_called_once_with("sensor.morning")
+            self.assertEqual([sensor.slug for sensor in add.call_args.args[0]], ["evening"])
+            self.entry.async_on_unload.call_args.args[0]()

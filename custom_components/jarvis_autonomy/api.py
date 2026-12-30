@@ -131,6 +131,7 @@ class TaskBridgeClient:
 
     async def async_request(self, method: str, path: str, body: dict | None = None) -> dict | list | None:
         """Use only fixed bridge routes constructed by the integration."""
+        limit = 6 * 1024 * 1024 if method == "GET" and path.partition("?")[0] == "prompt-entities" else 262_144
         try:
             async with self._session.request(
                 method, self._base + path, json=body,
@@ -146,7 +147,7 @@ class TaskBridgeClient:
                     raise BridgeError(f"Task bridge request rejected (HTTP {response.status}).")
                 data = bytearray()
                 async for chunk in response.content.iter_chunked(4096):
-                    if len(data) + len(chunk) > 262_144:
+                    if len(data) + len(chunk) > limit:
                         raise BridgeError("Task bridge response too large.")
                     data.extend(chunk)
                 result = json.loads(data)

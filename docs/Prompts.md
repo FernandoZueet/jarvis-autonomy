@@ -58,8 +58,11 @@ disabled tasks.
 
 ## Scheduled tasks
 
-In Tasks, select **Saved prompt (Jinja)** under Prompt source, choose the slug,
-and optionally provide variables. Direct-text tasks may also contain Jinja when template rendering is enabled.
+The Tasks panel has one prompt field: enter plain text or Jinja. The raw text is
+stored and templates are rendered at execution. When editing a legacy saved
+prompt task, the panel loads its current template and saves an independent text
+copy. Existing references are unchanged until edited. Native actions and MCP
+retain saved-slug references; MCP-authored arbitrary Jinja remains prohibited. To replace an MCP-owned saved-template task with inline Jinja, create a new panel-owned task and disable the old one.
 
 ```yaml
 action: jarvis_autonomy.create_task
@@ -80,6 +83,22 @@ or satellite context, using the same destination and safety policies as free
 text. The satellite opening message remains literal text. A task cannot have
 both `prompt` and `prompt_slug`. Invalid templates, missing variables and
 unavailable renderers fail the occurrence without invoking the agent.
+
+## Home Assistant entities
+
+Every saved prompt is exported as a sensor under the Jarvis Autonomy device
+(e.g. `sensor.jarvis_autonomy_prompt_morning_briefing`). Its state is the slug;
+attributes contain name, description, raw template, MCP sharing, revision,
+owner ID and creation/update Unix timestamps. Changes and deletions synchronize
+on the shared 60-second polling interval. Templates are not rendered by the
+sensor, and custom attributes are excluded from Recorder history.
+
+```jinja
+{{ state_attr('sensor.jarvis_autonomy_prompt_morning_briefing', 'template') }}
+```
+
+All saved prompts are visible through HA states, even if not shared with MCP.
+Do not put secrets in prompts. Entity IDs may differ if renamed or already used.
 
 ## Native actions
 

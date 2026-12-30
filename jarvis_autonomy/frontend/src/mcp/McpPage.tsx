@@ -39,8 +39,8 @@ export function McpPage() {
     {error && <p className="error-banner" role="alert">{error}</p>}
     {!policy && !error && <p className="muted" role="status">Loading exposure policy…</p>}
     {policy && <>
-      <div className="banner"><strong>{policy.configured ? "MCP configured" : "MCP disabled"}</strong><span>{policy.configured ? "Tool changes take effect immediately on the server." : "Set a separate MCP token in the app configuration to expose tools."}</span></div>
-      <p className="muted">Disabling a tool prevents new MCP calls. Existing scheduled tasks keep their own enabled state.</p>
+      <div className="banner"><strong>{policy.configured ? "MCP configured" : "MCP disabled"}</strong><span>{policy.configured ? "Tool changes take effect immediately on the server." : "Restart the Jarvis app and check discovery."}</span></div>
+      <p className="muted">Module switches turn all tools in that module on or off. Individual switches fine-tune access. Disabling a tool prevents new MCP calls. Existing scheduled tasks keep their own enabled state.</p>
       {policy.modules.map(module => <section className="panel mcp-module" key={module.id}>
         <div className="section-head"><div><h2>{module.title}</h2><p>{module.tools.filter(t => t.exposed).length} of {module.tools.length} exposed</p></div>
           {control("module:" + module.id, module.title + " module", module.enabled)}</div>

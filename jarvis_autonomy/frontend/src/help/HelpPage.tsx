@@ -71,7 +71,7 @@ function PromptGuide() {
           <p>Render preview evaluates the draft without invoking the AI. Provide any required variables in the preview. They are not stored with the template. Save when the resulting text is correct.</p>
         </Step>
         <Step title="Reuse the slug">
-          <p>In Tasks, select Saved prompt (Jinja), choose <code>morning_briefing</code> and optionally supply variables. The latest saved revision is rendered at each run. Direct task text may include Jinja for trusted authors. MCP must use shared saved prompts for Jinja.</p>
+          <p>In Tasks, enter plain text or Jinja directly. Saved prompts also appear as Home Assistant sensors, with the slug as state and the raw template and metadata as attributes. MCP must use shared saved prompts for Jinja.</p>
         </Step>
       </Steps>
       <Note>Slugs cannot be renamed; the name and template can be edited. The latest 20 revisions are retained. Variables are data, not executable Jinja. A prompt referenced by a task cannot be deleted.</Note>
@@ -194,7 +194,7 @@ function SecurityGuide() {
     <Section title="Autonomy has separate permission layers">
       <div className="help-gates">
         <div><strong>Connection</strong><small>Internal authentication separates the companion bridge from MCP access.</small></div>
-        <div><strong>Exposure</strong><small>Each MCP module, tool and shared record has an independent switch.</small></div>
+        <div><strong>Exposure</strong><small>Module switches enable or disable all tools together; individual tool and shared record switches refine exposure.</small></div>
         <div><strong>Execution</strong><small>Task enablement, prompt permission, approved destinations and agent permissions gate autonomous effects.</small></div>
       </div>
       <ul className="help-list">

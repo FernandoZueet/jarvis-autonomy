@@ -27,7 +27,7 @@ def test_ingress_health(tmp_path: Path) -> None:
     with TestClient(app, client=("172.30.32.2", 5000)) as client:
         result = client.get("/api/v1/health")
         assert result.status_code == 200
-        assert result.json() == {"status": "ok", "version": "0.10.1", "phase": "autonomy"}
+        assert result.json() == {"status": "ok", "version": "0.11.0", "phase": "autonomy"}
         assert result.headers["x-content-type-options"] == "nosniff"
 
 def test_direct_connection_and_header_spoof_rejected(tmp_path: Path) -> None:

@@ -30,7 +30,7 @@ DEFINITION = {
     vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=120)),
     vol.Required("schedule"): dict,
     vol.Optional("misfire", default="skip"): vol.In(("skip", "run_once")),
-    vol.Optional("prompt"): vol.All(cv.string, vol.Length(min=1, max=3000)),
+    vol.Optional("prompt"): vol.All(cv.string, vol.Length(min=1, max=8000)),
     vol.Optional("prompt_slug"): vol.Match(r"^[a-z][a-z0-9_]{0,99}$"),
     vol.Optional("variables"): dict,
     vol.Optional("target"): cv.entity_id,

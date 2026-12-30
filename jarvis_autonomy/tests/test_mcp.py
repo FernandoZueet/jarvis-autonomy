@@ -40,9 +40,10 @@ def test_policy_and_mcp_ownership(tmp_path):
         assert rpc(client, "tools/list")["tools"] == []
         assert call(client, "tasks_list", {}).get("isError")
         policy(client, "module:tasks")
-        for name in ("tasks_create", "tasks_list", "tasks_get", "tasks_set_enabled", "tasks_delete"):
-            policy(client, name)
-        assert len(rpc(client, "tools/list")["tools"]) == 5
+        module = next(m for m in client.get("/api/v1/mcp/policy", headers=PANEL).json()["modules"] if m["id"] == "tasks")
+        assert module["enabled"] and all(t["enabled"] and t["exposed"] for t in module["tools"])
+        tool_count = len(module["tools"])
+        assert len(rpc(client, "tools/list")["tools"]) == tool_count
         args = {"name": "MCP test", "schedule_kind": "interval", "interval_seconds": 60}
         created = call(client, "tasks_create", args)["structuredContent"]
         assert not created["enabled"]
@@ -58,10 +59,14 @@ def test_policy_and_mcp_ownership(tmp_path):
         policy(client, "module:tasks", False)
         assert rpc(client, "tools/list")["tools"] == []
         assert call(client, "tasks_delete", {"task_id": created["id"]}).get("isError")
+        module = next(m for m in client.get("/api/v1/mcp/policy", headers=PANEL).json()["modules"] if m["id"] == "tasks")
+        assert not module["enabled"] and not any(t["enabled"] for t in module["tools"])
     with TestClient(create_app(settings), base_url=URL, client=("172.30.32.2", 1234)) as client:
         assert rpc(client, "tools/list")["tools"] == []
         policy(client, "module:tasks")
-        assert len(rpc(client, "tools/list")["tools"]) == 4
+        assert len(rpc(client, "tools/list")["tools"]) == tool_count
+        module = next(m for m in client.get("/api/v1/mcp/policy", headers=PANEL).json()["modules"] if m["id"] == "tasks")
+        assert all(t["enabled"] for t in module["tools"])
 
 
 def test_endpoint_authorization(tmp_path):
@@ -160,6 +165,11 @@ def test_saved_prompt_exposure_and_task_permissions(tmp_path):
         assert call(client, "tasks_create", {**args, "prompt_slug": "private"}).get("isError")
         task = call(client, "tasks_create", {**args, "prompt_slug": "shared"})["structuredContent"]
         assert task["definition"]["payload"]["prompt_slug"] == "shared"
+        edited = client.put("/api/v1/tasks/" + task["id"], headers=PANEL, json={
+            "name": "Inline edit", "schedule": {"kind": "interval", "seconds": 60}, "prompt": "{{ 1+1 }}"})
+        assert edited.status_code == 409
+        assert client.get("/api/v1/tasks/" + task["id"], headers=PANEL).json()["definition"]["payload"]["prompt_slug"] == "shared"
+
         policy(client, "module:prompts", False)
         assert call(client, "prompts_list", {}).get("isError")
 
