@@ -130,3 +130,37 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
                 {"slug": "morning", "variables": {"name": "Fernando"}}, blocking=True, return_response=True)
             self.assertEqual(result, {"output": "2"})
             self.assertEqual(client.async_request.call_args.args, ("POST", "prompts/morning/render", {"variables": {"name": "Fernando"}}))
+
+    async def test_native_memory_news_and_feed_actions(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from homeassistant.config_entries import ConfigEntryState
+        from urllib.parse import parse_qs, urlsplit
+
+        async_setup_services(self.hass)
+        client = AsyncMock()
+        entry = SimpleNamespace(domain="jarvis_autonomy", state=ConfigEntryState.LOADED,
+                                runtime_data=SimpleNamespace(task_client=client))
+        with patch.object(ConfigEntries, "async_entries", return_value=[entry]):
+            client.async_request.return_value = {"id": str(uuid4())}
+            result = await self.hass.services.async_call("jarvis_autonomy", "create_memory",
+                {"title": "Preference", "content": "Coffee", "tags": ["coffee"]}, blocking=True, return_response=True)
+            self.assertIn("id", result)
+            self.assertEqual(client.async_request.call_args.args[2]["tags"], ["coffee"])
+            client.async_request.return_value = [{"title": "Preference"}]
+            result = await self.hass.services.async_call("jarvis_autonomy", "list_memory",
+                {"query": "coffee&tea=1", "limit": 5}, blocking=True, return_response=True)
+            self.assertEqual(result, {"memories": [{"title": "Preference"}]})
+            path = client.async_request.call_args.args[1]
+            self.assertEqual(parse_qs(urlsplit(path).query)["query"], ["coffee&tea=1"])
+            client.async_request.return_value = {"name": "News"}
+            result = await self.hass.services.async_call("jarvis_autonomy", "create_feed",
+                {"name": "News", "url": "https://example.org/feed", "enabled": False},
+                blocking=True, return_response=True)
+            self.assertEqual(result["name"], "News")
+            self.assertFalse(client.async_request.call_args.args[2]["enabled"])
+            client.async_request.return_value = []
+            result = await self.hass.services.async_call("jarvis_autonomy", "list_news",
+                {"unread": True}, blocking=True, return_response=True)
+            self.assertEqual(result, {"articles": []})
+            self.assertEqual(parse_qs(urlsplit(client.async_request.call_args.args[1]).query)["unread"], ["true"])

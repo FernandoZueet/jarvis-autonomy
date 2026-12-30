@@ -10,8 +10,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType, EntitySelector, EntitySelectorConfig
 
 from .api import BridgeAuthError, BridgeClient, BridgeError, BridgeVersionError, TaskBridgeClient, normalize_host, validate_token
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_ALLOW_TEMPLATES, DEFAULT_APP_HOST, DOMAIN
-from .dispatch import valid_agent, valid_target
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_ALLOW_TEMPLATES, CONF_AI_TASK_ENTITY, CONF_ALLOWED_EVENT_ENTITIES, DEFAULT_APP_HOST, DOMAIN
+from .dispatch import valid_agent, valid_target, valid_ai_task, valid_event_entity
 
 
 class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -88,7 +88,13 @@ class JarvisOptionsFlow(OptionsFlowWithReload):
             targets = user_input.get(CONF_ALLOWED_TARGETS, [])
             block_sensor = user_input.get(CONF_BLOCK_SENSOR, "")
             allow_templates = user_input.get(CONF_ALLOW_TEMPLATES, False)
+            default_ai_task = user_input.get(CONF_AI_TASK_ENTITY, "")
+            event_entities = user_input.get(CONF_ALLOWED_EVENT_ENTITIES, [])
             try:
+                if default_ai_task and (not valid_ai_task(default_ai_task) or not token):
+                    raise ValueError("Invalid default AI Task entity")
+                if not isinstance(event_entities, list) or len(event_entities) > 100 or any(not valid_event_entity(item) for item in event_entities) or (event_entities and not token):
+                    raise ValueError("Invalid event entity allowlist")
                 if allow_templates and not token:
                     raise ValueError("Template rendering requires task token")
                 if block_sensor and (not isinstance(block_sensor, str) or not block_sensor.startswith("binary_sensor.")):
@@ -113,7 +119,8 @@ class JarvisOptionsFlow(OptionsFlowWithReload):
                         errors["base"] = "invalid_task_connection"
                 if not errors:
                     return self.async_create_entry(title="", data={
-                        CONF_TASK_TOKEN: token, CONF_CONVERSATION_AGENT: agent, CONF_ALLOWED_TARGETS: targets, CONF_BLOCK_SENSOR: block_sensor, CONF_ALLOW_TEMPLATES: allow_templates})
+                        CONF_TASK_TOKEN: token, CONF_CONVERSATION_AGENT: agent, CONF_ALLOWED_TARGETS: targets, CONF_BLOCK_SENSOR: block_sensor, CONF_ALLOW_TEMPLATES: allow_templates,
+                        CONF_AI_TASK_ENTITY: default_ai_task, CONF_ALLOWED_EVENT_ENTITIES: event_entities})
         defaults = user_input if user_input is not None else entry.options
         return self.async_show_form(step_id="init", errors=errors, data_schema=vol.Schema({
             vol.Optional(CONF_TASK_TOKEN, description={"suggested_value": defaults.get(CONF_TASK_TOKEN, "")}):
@@ -121,7 +128,11 @@ class JarvisOptionsFlow(OptionsFlowWithReload):
             vol.Optional(CONF_CONVERSATION_AGENT, description={"suggested_value": defaults.get(CONF_CONVERSATION_AGENT, "")}):
                 EntitySelector(EntitySelectorConfig(domain="conversation")),
             vol.Optional(CONF_ALLOWED_TARGETS, description={"suggested_value": defaults.get(CONF_ALLOWED_TARGETS, [])}):
-                EntitySelector(EntitySelectorConfig(domain=["conversation", "assist_satellite"], multiple=True)),
+                EntitySelector(EntitySelectorConfig(domain=["conversation", "assist_satellite", "ai_task"], multiple=True)),
+            vol.Optional(CONF_AI_TASK_ENTITY, description={"suggested_value": defaults.get(CONF_AI_TASK_ENTITY, "")}):
+                EntitySelector(EntitySelectorConfig(domain="ai_task")),
+            vol.Optional(CONF_ALLOWED_EVENT_ENTITIES, description={"suggested_value": defaults.get(CONF_ALLOWED_EVENT_ENTITIES, [])}):
+                EntitySelector(EntitySelectorConfig(multiple=True)),
             vol.Optional(CONF_BLOCK_SENSOR, description={"suggested_value": defaults.get(CONF_BLOCK_SENSOR, "")}):
                 EntitySelector(EntitySelectorConfig(domain="binary_sensor")),
             vol.Optional(CONF_ALLOW_TEMPLATES, default=defaults.get(CONF_ALLOW_TEMPLATES, False)): bool,

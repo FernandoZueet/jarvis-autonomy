@@ -25,8 +25,15 @@ Do not expose it directly to the internet or deploy it as a production service.
   authoring restricted to trusted users; MCP cannot write template source.
   Sharing a prompt and enabling the MCP render tool grants access to the
   rendered household data. The render safety check is not a hard sandbox.
-- External feeds require SSRF protections for resolved addresses and redirects,
-  size and timeout limits, sanitization and safe parsing.
+- News collection validates every DNS answer, connects only to a pinned public
+  numeric address, authenticates the TLS hostname and rejects redirects, local
+  addresses, URL credentials, non-default ports and oversized responses.
+  RSS/Atom parsing rejects DTDs and external entities. No article scraping.
+- Memory is private by default. MCP can read shared records and modify only
+  its own still-shared records. No raw secret or personal data should be shared.
+- HA state events are accepted only from the authenticated bridge for approved
+  entities. Cooldowns, bounded queues and a rolling daily AI dispatch limit
+  constrain scheduled actions. Setting the limit to zero stops AI dispatch.
 - Treat imported news, external messages, memory and templates as separate trust
   domains; do not treat untrusted content as instructions.
 - Sensitive actions need explicit policy checks and approval.

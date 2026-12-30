@@ -45,6 +45,34 @@
       "online": {
         "name": "Online"
       }
+    },
+    "sensor": {
+      "active_tasks": {
+        "name": "Active tasks"
+      },
+      "failed_tasks": {
+        "name": "Failed tasks (24h)"
+      },
+      "memory_count": {
+        "name": "Memories"
+      },
+      "unread_news": {
+        "name": "Unread news"
+      },
+      "active_feeds": {
+        "name": "Active feeds"
+      },
+      "prompt_count": {
+        "name": "Prompts"
+      },
+      "next_execution": {
+        "name": "Next execution"
+      }
+    },
+    "select": {
+      "default_ai_task": {
+        "name": "Default AI Task"
+      }
     }
   },
   "services": {
@@ -79,6 +107,9 @@
         },
         "variables": {
           "name": "Variables"
+        },
+        "use_default_ai_task": {
+          "name": "Use default AI Task"
         }
       }
     },
@@ -112,6 +143,9 @@
         },
         "variables": {
           "name": "Variables"
+        },
+        "use_default_ai_task": {
+          "name": "Use default AI Task"
         }
       }
     },
@@ -199,6 +233,9 @@
         },
         "mcp_enabled": {
           "name": "Share with MCP"
+        },
+        "default_variables": {
+          "name": "Default variables"
         }
       }
     },
@@ -223,6 +260,9 @@
         },
         "mcp_enabled": {
           "name": "Share with MCP"
+        },
+        "default_variables": {
+          "name": "Default variables"
         }
       }
     },
@@ -269,6 +309,244 @@
           "name": "Slug"
         }
       }
+    },
+    "create_memory": {
+      "name": "Create memory",
+      "description": "Create memory.",
+      "fields": {
+        "title": {
+          "name": "Title"
+        },
+        "content": {
+          "name": "Content"
+        },
+        "category": {
+          "name": "Category"
+        },
+        "tags": {
+          "name": "Tags"
+        },
+        "expires_at": {
+          "name": "Expires at"
+        },
+        "mcp_enabled": {
+          "name": "Mcp enabled"
+        }
+      }
+    },
+    "update_memory": {
+      "name": "Update memory",
+      "description": "Update memory.",
+      "fields": {
+        "memory_id": {
+          "name": "Memory id"
+        },
+        "revision": {
+          "name": "Revision"
+        },
+        "title": {
+          "name": "Title"
+        },
+        "content": {
+          "name": "Content"
+        },
+        "category": {
+          "name": "Category"
+        },
+        "tags": {
+          "name": "Tags"
+        },
+        "expires_at": {
+          "name": "Expires at"
+        },
+        "mcp_enabled": {
+          "name": "Mcp enabled"
+        }
+      }
+    },
+    "delete_memory": {
+      "name": "Delete memory",
+      "description": "Delete memory.",
+      "fields": {
+        "memory_id": {
+          "name": "Memory id"
+        }
+      }
+    },
+    "get_memory": {
+      "name": "Get memory",
+      "description": "Get memory.",
+      "fields": {
+        "memory_id": {
+          "name": "Memory id"
+        }
+      }
+    },
+    "list_memory": {
+      "name": "List memory",
+      "description": "List memory.",
+      "fields": {
+        "query": {
+          "name": "Query"
+        },
+        "category": {
+          "name": "Category"
+        },
+        "tag": {
+          "name": "Tag"
+        },
+        "limit": {
+          "name": "Limit"
+        },
+        "offset": {
+          "name": "Offset"
+        }
+      }
+    },
+    "create_feed": {
+      "name": "Create feed",
+      "description": "Create feed.",
+      "fields": {
+        "name": {
+          "name": "Name"
+        },
+        "url": {
+          "name": "Url"
+        },
+        "interval_minutes": {
+          "name": "Interval minutes"
+        },
+        "retention_days": {
+          "name": "Retention days"
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "mcp_enabled": {
+          "name": "Mcp enabled"
+        }
+      }
+    },
+    "update_feed": {
+      "name": "Update feed",
+      "description": "Update feed.",
+      "fields": {
+        "feed_id": {
+          "name": "Feed id"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "url": {
+          "name": "Url"
+        },
+        "interval_minutes": {
+          "name": "Interval minutes"
+        },
+        "retention_days": {
+          "name": "Retention days"
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "mcp_enabled": {
+          "name": "Mcp enabled"
+        }
+      }
+    },
+    "delete_feed": {
+      "name": "Delete feed",
+      "description": "Delete feed.",
+      "fields": {
+        "feed_id": {
+          "name": "Feed id"
+        }
+      }
+    },
+    "get_feed": {
+      "name": "Get feed",
+      "description": "Get feed.",
+      "fields": {
+        "feed_id": {
+          "name": "Feed id"
+        }
+      }
+    },
+    "list_feeds": {
+      "name": "List feeds",
+      "description": "List feeds.",
+      "fields": {}
+    },
+    "refresh_feed": {
+      "name": "Refresh feed",
+      "description": "Refresh feed.",
+      "fields": {
+        "feed_id": {
+          "name": "Feed id"
+        }
+      }
+    },
+    "list_news": {
+      "name": "List news",
+      "description": "List news.",
+      "fields": {
+        "query": {
+          "name": "Query"
+        },
+        "feed_id": {
+          "name": "Feed id"
+        },
+        "unread": {
+          "name": "Unread"
+        },
+        "favorites": {
+          "name": "Favorites"
+        },
+        "limit": {
+          "name": "Limit"
+        },
+        "offset": {
+          "name": "Offset"
+        }
+      }
+    },
+    "get_news_article": {
+      "name": "Get news article",
+      "description": "Get news article.",
+      "fields": {
+        "article_id": {
+          "name": "Article id"
+        }
+      }
+    },
+    "update_news_article": {
+      "name": "Update news article",
+      "description": "Update news article.",
+      "fields": {
+        "article_id": {
+          "name": "Article id"
+        },
+        "read": {
+          "name": "Read"
+        },
+        "favorite": {
+          "name": "Favorite"
+        }
+      }
+    },
+    "export_feeds": {
+      "name": "Export feeds",
+      "description": "Export feed subscriptions as OPML.",
+      "fields": {}
+    },
+    "import_feeds": {
+      "name": "Import feeds",
+      "description": "Import OPML feeds as private, disabled subscriptions.",
+      "fields": {
+        "opml": {
+          "name": "OPML"
+        }
+      }
     }
   },
   "options": {
@@ -281,7 +559,9 @@
           "conversation_agent": "Conversation agent",
           "allowed_targets": "Allowed destinations",
           "block_sensor": "Voice conversation block sensor (on blocks)",
-          "allow_prompt_templates": "Allow registered Jinja templates (trusted users only)"
+          "allow_prompt_templates": "Allow registered Jinja templates (trusted users only)",
+          "ai_task_entity": "Default AI Task",
+          "allowed_event_entities": "Allowed event entities"
         }
       }
     },

@@ -1,8 +1,7 @@
 # Named prompts
 
-Version 0.8.0 introduces named, reusable Jinja prompt templates in Jarvis
-Autonomy. Both the app and the Home Assistant integration must be updated
-to 0.8.0. The existing task and MCP configuration remains valid.
+Jarvis Autonomy provides named, reusable Jinja prompt templates. Update both
+the app and the integration to the same version. The existing task and MCP configuration remains valid.
 
 ## Enable rendering
 
@@ -42,9 +41,17 @@ Choose **Render preview** to evaluate an unsaved draft. The optional JSON
 variables object supplies values under the `variables` namespace, for example
 `{"name": "Fernando"}`. Variables are data, never recursively evaluated as Jinja.
 
+Use **Default variables (JSON)** to store reusable data alongside the template.
+For example, save `{"name":"Fernando","city":"Andradas"}` and the template can
+read `variables.name` and `variables.city`. Render requests and scheduled tasks
+may override top-level keys; the latest saved defaults are merged at execution
+time. The optional preview overrides are not saved. Defaults and overrides
+are JSON objects, never template source. The merged result must satisfy the
+same 32-key and 4 KiB limits.
+
 Save the prompt. Slugs cannot be renamed after creation because tasks reference
 them. Names, descriptions and templates remain editable. Each save creates a
-new revision; the latest 20 are retained. Restore a previous revision into the
+new revision, including the default variables; the latest 20 are retained. Restore a previous revision into the
 editor and save it as a new revision. The current MCP sharing permission is
 not restored from historical revisions. Concurrent edits require the current
 revision number. Deleting a prompt referenced by any task is rejected, including
@@ -142,9 +149,23 @@ an agent can use an enabled render tool while processing a scheduled request.
 No automatic background rendering or extra AI call occurs. Templates are
 rendered only on explicit preview, native/MCP render, or task execution.
 
-Application-level inclusion/composition by slug and managed default variables
-are future extensions. HA's existing custom Jinja macros may be used subject
-to HA's template behavior.
+Managed default variables are supported; saved variable values are never
+interpreted as template source. HA's existing custom Jinja macros may be used
+subject to HA's template behavior.
+
+## Planned named composition
+
+Application-level inclusion by prompt slug remains planned, rather than
+implicitly concatenating Jinja sources. The intended design declares
+dependencies explicitly, resolves a single consistent snapshot of the
+dependency graph at execution, rejects cycles and missing dependencies, and
+bounds the dependency count, depth, total source size and rendered size. Each
+dependency will be rendered once with its own managed defaults and authorized
+caller data, then supplied as a plain-text `prompts.<slug>` value to dependent
+templates. No output will be recursively evaluated as code. All transitive
+dependencies of an MCP-originated rendering or task must be shared with MCP,
+otherwise processing fails closed. Composition will require an updated,
+bounded Home Assistant render-bundle contract and tests.
 
 References:
 - https://www.home-assistant.io/docs/templating/introduction/

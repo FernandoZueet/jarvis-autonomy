@@ -15,6 +15,9 @@ create_task:
           options:
             - skip
             - run_once
+    use_default_ai_task:
+      selector:
+        boolean: {}
     prompt_slug:
       selector:
         text: {}
@@ -55,6 +58,9 @@ update_task:
           options:
             - skip
             - run_once
+    use_default_ai_task:
+      selector:
+        boolean: {}
     prompt_slug:
       selector:
         text: {}
@@ -153,6 +159,9 @@ create_prompt:
     description:
       selector:
         text: {}
+    default_variables:
+      selector:
+        object: {}
     template:
       required: true
       selector:
@@ -180,6 +189,9 @@ update_prompt:
     description:
       selector:
         text: {}
+    default_variables:
+      selector:
+        object: {}
     template:
       required: true
       selector:
@@ -216,3 +228,246 @@ get_prompt_revisions:
       required: true
       selector:
         text: {}
+
+create_memory:
+  fields:
+    title:
+      required: true
+      selector:
+        text: {}
+    content:
+      required: true
+      selector:
+        text:
+          multiline: true
+    category:
+      selector:
+        text: {}
+    tags:
+      selector:
+        text:
+          multiple: true
+    expires_at:
+      selector:
+        number:
+          min: 0
+          mode: box
+    mcp_enabled:
+      selector:
+        boolean: {}
+
+update_memory:
+  fields:
+    memory_id:
+      required: true
+      selector:
+        text: {}
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    title:
+      required: true
+      selector:
+        text: {}
+    content:
+      required: true
+      selector:
+        text:
+          multiline: true
+    category:
+      selector:
+        text: {}
+    tags:
+      selector:
+        text:
+          multiple: true
+    expires_at:
+      selector:
+        number:
+          min: 0
+          mode: box
+    mcp_enabled:
+      selector:
+        boolean: {}
+
+delete_memory:
+  fields:
+    memory_id:
+      required: true
+      selector:
+        text: {}
+
+get_memory:
+  fields:
+    memory_id:
+      required: true
+      selector:
+        text: {}
+
+list_memory:
+  fields:
+    query:
+      selector:
+        text: {}
+    category:
+      selector:
+        text: {}
+    tag:
+      selector:
+        text: {}
+    limit:
+      selector:
+        number:
+          min: 1
+          max: 30
+          mode: box
+    offset:
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
+
+create_feed:
+  fields:
+    name:
+      required: true
+      selector:
+        text: {}
+    url:
+      required: true
+      selector:
+        text: {}
+    interval_minutes:
+      selector:
+        number:
+          min: 5
+          max: 1440
+          mode: box
+    retention_days:
+      selector:
+        number:
+          min: 1
+          max: 90
+          mode: box
+    enabled:
+      selector:
+        boolean: {}
+    mcp_enabled:
+      selector:
+        boolean: {}
+
+update_feed:
+  fields:
+    feed_id:
+      required: true
+      selector:
+        text: {}
+    name:
+      required: true
+      selector:
+        text: {}
+    url:
+      required: true
+      selector:
+        text: {}
+    interval_minutes:
+      selector:
+        number:
+          min: 5
+          max: 1440
+          mode: box
+    retention_days:
+      selector:
+        number:
+          min: 1
+          max: 90
+          mode: box
+    enabled:
+      selector:
+        boolean: {}
+    mcp_enabled:
+      selector:
+        boolean: {}
+
+delete_feed:
+  fields:
+    feed_id:
+      required: true
+      selector:
+        text: {}
+
+get_feed:
+  fields:
+    feed_id:
+      required: true
+      selector:
+        text: {}
+
+list_feeds: {}
+
+refresh_feed:
+  fields:
+    feed_id:
+      required: true
+      selector:
+        text: {}
+
+list_news:
+  fields:
+    query:
+      selector:
+        text: {}
+    feed_id:
+      selector:
+        text: {}
+    unread:
+      selector:
+        boolean: {}
+    favorites:
+      selector:
+        boolean: {}
+    limit:
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    offset:
+      selector:
+        number:
+          min: 0
+          max: 1000
+          mode: box
+
+get_news_article:
+  fields:
+    article_id:
+      required: true
+      selector:
+        text: {}
+
+update_news_article:
+  fields:
+    article_id:
+      required: true
+      selector:
+        text: {}
+    read:
+      selector:
+        boolean: {}
+    favorite:
+      selector:
+        boolean: {}
+
+export_feeds: {}
+import_feeds:
+  fields:
+    opml:
+      required: true
+      selector:
+        text:
+          multiline: true

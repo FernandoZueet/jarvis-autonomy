@@ -1,7 +1,8 @@
 export type Schedule =
   | { kind: "once"; at: string }
   | { kind: "interval"; seconds: number }
-  | { kind: "cron"; expression: string; timezone: string };
+  | { kind: "cron"; expression: string; timezone: string }
+  | { kind: "state"; entity_id: string; from_state?: string | null; to_state?: string | null; above?: number | null; below?: number | null; cooldown_seconds: number };
 
 export type TaskInput = {
   name: string;
@@ -12,16 +13,17 @@ export type TaskInput = {
   variables?: Record<string, unknown>;
   target?: string;
   message?: string;
+  use_default_ai_task?: boolean;
 };
 
 export type Task = {
   id: string;
-  definition: TaskInput & { handler: string; payload: {prompt?: string; prompt_slug?: string; variables?: Record<string, unknown>; target?: string; message?: string} };
+  definition: TaskInput & { handler: string; payload: {prompt?: string; prompt_slug?: string; variables?: Record<string, unknown>; target?: string; message?: string; use_default_ai_task?: boolean} };
   enabled: boolean;
   next_run: number | null;
 };
 
-export type TargetInventory = { default_agent: string | null; targets: string[] };
+export type TargetInventory = { default_agent: string | null; targets: string[]; default_ai_task?: string | null; event_entities?: string[] };
 
 export type Run = {
   id: string;
@@ -41,6 +43,13 @@ export function dateLabel(seconds: number | null): string {
 export function scheduleLabel(schedule: Schedule): string {
   if (schedule.kind === "once") return `Once · ${dateLabel(Date.parse(schedule.at) / 1000)}`;
   if (schedule.kind === "cron") return `${schedule.expression} · ${schedule.timezone}`;
+  if (schedule.kind === "state") {
+    const numeric = schedule.above != null || schedule.below != null;
+    const filter = numeric ?
+      [schedule.above != null ? " > " + schedule.above : "", schedule.below != null ? " < " + schedule.below : ""].filter(Boolean).join(" and ")
+      : `${schedule.from_state ?? "any"} → ${schedule.to_state ?? "any"}`;
+    return `${schedule.entity_id} · ${filter} · ${schedule.cooldown_seconds}s cooldown`;
+  }
   for (const [unit, divisor] of [["day", 86400], ["hour", 3600], ["minute", 60]] as const) {
     if (schedule.seconds % divisor === 0) {
       const amount = schedule.seconds / divisor;

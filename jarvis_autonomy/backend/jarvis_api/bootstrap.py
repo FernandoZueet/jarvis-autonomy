@@ -23,6 +23,10 @@ def main() -> None:
     if not isinstance(allow_prompts, bool):
         raise SystemExit("Invalid MCP prompt setting.")
     env["JARVIS_MCP_ALLOW_PROMPTS"] = "true" if allow_prompts else "false"
+    limit = options.get("daily_ai_limit", 100)
+    if type(limit) is not int or not 0 <= limit <= 1000:
+        raise SystemExit("Invalid daily AI dispatch limit.")
+    env["JARVIS_DAILY_AI_LIMIT"] = str(limit)
     os.execvpe("gosu", ["gosu", "jarvis", *sys.argv[1:]], env)
 
 

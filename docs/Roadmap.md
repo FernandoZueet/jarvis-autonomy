@@ -15,20 +15,23 @@ audit and recovery mechanisms have been tested.
    authenticated task management API and React UI in test mode (implemented),
    single-instance native actions, scheduled text prompts and opt-in satellite
    start-conversation dispatch with blocking sensor (implemented), MCP
-   task tools and exposure switches (implemented), then HA event triggers,
-   conditions, per-agent limits and AI Task support.
-4. **Memory:** persistent CRUD, provenance, expiration, indexed text search.
-5. **News:** RSS/Atom ingestion, per-feed interval, safe HTTP, deduplication and
-   retention; then favorites and OPML. Untrusted feed content cannot instruct tools.
+   task tools and exposure switches, approved HA state and numeric threshold
+   triggers with cooldown, AI Task generation and a global rolling daily dispatch
+   limit (implemented). Richer compound conditions and per-agent budgets remain planned.
+4. **Memory (implemented):** persistent CRUD, provenance, expiration, SQLite FTS5
+   search, categories, tags, native actions and per-record MCP sharing.
+5. **News (implemented):** RSS/Atom ingestion, per-feed intervals, guarded public HTTP,
+   deduplication, retention, favorites, read/unread status, OPML import/export, native actions and
+   per-feed MCP sharing. Untrusted feed content cannot instruct tools.
 6. **Prompts (accelerated):** named templates, HA Jinja rendering, preview, bounded
    revision history, task prompt_slug integration, native actions and individually
-   gated MCP read/render tools (implemented). Managed composition by slug and
-   default variables remain planned.
-7. **Assist and MCP controls:** dynamic default entity selectors, richer satellite support,
-   per-tool and per-module exposure toggle, backend enforcement, proactive
-   conversation blocking conditions and rate limits. MCP authentication and
-   authorization must precede exposure of any domain tool.
-8. **Release readiness:** measure resources, run security and dependency
+   gated MCP read/render tools and default variables (implemented). Managed composition by slug
+   remains planned.
+7. **Assist and MCP controls (implemented foundation):** approved destination and
+   event entities, AI Task select, diagnostic sensors, existing satellite blocking
+   sensor, per-tool and per-module toggles and backend enforcement. Richer approval
+   policy and per-destination notification delivery remain future extensions.
+8. **Release readiness (pending real-device testing):** measure resources, run security and dependency
    checks, test backup/restore, add English wiki, GHCR multi-architecture builds,
    translations (English and Brazilian Portuguese), version compatibility matrix,
    public release and HACS listing submission.

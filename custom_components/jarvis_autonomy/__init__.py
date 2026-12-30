@@ -7,12 +7,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
 
 from .api import BridgeClient, TaskBridgeClient
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_ALLOW_TEMPLATES, DOMAIN
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_ALLOW_TEMPLATES, CONF_AI_TASK_ENTITY, CONF_ALLOWED_EVENT_ENTITIES, DOMAIN
 from .dispatch import PromptWorker, valid_agent
+from .events import EventForwarder
 from .coordinator import JarvisConfigEntry, JarvisCoordinator
 from .services import async_setup_services
 
-PLATFORMS = [Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SELECT]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -33,9 +34,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
         entry.data[CONF_BRIDGE_TOKEN],
     )
     coordinator = JarvisCoordinator(hass, entry, client)
-    await coordinator.async_config_entry_first_refresh()
-    entry.runtime_data = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     token = entry.options.get(CONF_TASK_TOKEN)
     if token:
         coordinator.task_client = TaskBridgeClient(async_get_clientsession(hass),
@@ -45,10 +43,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
             coordinator.conversation_agent = agent
         worker = PromptWorker(hass, coordinator.task_client, agent, entry.options.get(CONF_ALLOWED_TARGETS, []),
                               entry.options.get(CONF_BLOCK_SENSOR),
-                              entry.options.get(CONF_ALLOW_TEMPLATES, False))
+                              entry.options.get(CONF_ALLOW_TEMPLATES, False),
+                              entry.options.get(CONF_AI_TASK_ENTITY),
+                              entry.options.get(CONF_ALLOWED_EVENT_ENTITIES, []))
+        coordinator.prompt_worker = worker
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if coordinator.prompt_worker is not None:
+        worker = coordinator.prompt_worker
         entry.async_create_background_task(hass, worker.async_run(), "Jarvis prompt dispatch")
         if worker.allow_templates:
             entry.async_create_background_task(hass, worker.async_render_loop(), "Jarvis template renderer")
+        if worker.event_entities:
+            forwarder = EventForwarder(worker)
+            entry.async_on_unload(forwarder.async_start())
+            entry.async_create_background_task(hass, forwarder.async_run(), "Jarvis event forwarding")
     return True
 
 

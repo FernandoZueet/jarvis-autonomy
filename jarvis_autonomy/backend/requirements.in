@@ -4,3 +4,5 @@ fastapi==0.141.1
 SQLAlchemy==2.1.10
 uvicorn==0.52.1
 mcp==2.4.1
+
+defusedxml==0.7.1

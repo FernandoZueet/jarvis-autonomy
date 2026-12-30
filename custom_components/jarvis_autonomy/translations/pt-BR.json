@@ -45,6 +45,34 @@
       "online": {
         "name": "Online"
       }
+    },
+    "sensor": {
+      "active_tasks": {
+        "name": "Tarefas ativas"
+      },
+      "failed_tasks": {
+        "name": "Tarefas com falha (24h)"
+      },
+      "memory_count": {
+        "name": "Memórias"
+      },
+      "unread_news": {
+        "name": "Notícias não lidas"
+      },
+      "active_feeds": {
+        "name": "Feeds ativos"
+      },
+      "prompt_count": {
+        "name": "Prompts"
+      },
+      "next_execution": {
+        "name": "Próxima execução"
+      }
+    },
+    "select": {
+      "default_ai_task": {
+        "name": "AI Task padrão"
+      }
     }
   },
   "services": {
@@ -79,6 +107,9 @@
         },
         "variables": {
           "name": "Variáveis"
+        },
+        "use_default_ai_task": {
+          "name": "Usar AI Task padrão"
         }
       }
     },
@@ -112,6 +143,9 @@
         },
         "variables": {
           "name": "Variáveis"
+        },
+        "use_default_ai_task": {
+          "name": "Usar AI Task padrão"
         }
       }
     },
@@ -199,6 +233,9 @@
         },
         "mcp_enabled": {
           "name": "Compartilhar com MCP"
+        },
+        "default_variables": {
+          "name": "Variáveis padrão"
         }
       }
     },
@@ -223,6 +260,9 @@
         },
         "mcp_enabled": {
           "name": "Compartilhar com MCP"
+        },
+        "default_variables": {
+          "name": "Variáveis padrão"
         }
       }
     },
@@ -269,6 +309,244 @@
           "name": "Slug"
         }
       }
+    },
+    "create_memory": {
+      "name": "Criar memória",
+      "description": "Criar memória.",
+      "fields": {
+        "title": {
+          "name": "Título"
+        },
+        "content": {
+          "name": "Conteúdo"
+        },
+        "category": {
+          "name": "Categoria"
+        },
+        "tags": {
+          "name": "Tags"
+        },
+        "expires_at": {
+          "name": "Expiração (Unix)"
+        },
+        "mcp_enabled": {
+          "name": "Compartilhar com MCP"
+        }
+      }
+    },
+    "update_memory": {
+      "name": "Atualizar memória",
+      "description": "Atualizar memória.",
+      "fields": {
+        "memory_id": {
+          "name": "ID da memória"
+        },
+        "revision": {
+          "name": "Revisão"
+        },
+        "title": {
+          "name": "Título"
+        },
+        "content": {
+          "name": "Conteúdo"
+        },
+        "category": {
+          "name": "Categoria"
+        },
+        "tags": {
+          "name": "Tags"
+        },
+        "expires_at": {
+          "name": "Expiração (Unix)"
+        },
+        "mcp_enabled": {
+          "name": "Compartilhar com MCP"
+        }
+      }
+    },
+    "delete_memory": {
+      "name": "Excluir memória",
+      "description": "Excluir memória.",
+      "fields": {
+        "memory_id": {
+          "name": "ID da memória"
+        }
+      }
+    },
+    "get_memory": {
+      "name": "Obter memória",
+      "description": "Obter memória.",
+      "fields": {
+        "memory_id": {
+          "name": "ID da memória"
+        }
+      }
+    },
+    "list_memory": {
+      "name": "Listar memórias",
+      "description": "Listar memórias.",
+      "fields": {
+        "query": {
+          "name": "Busca"
+        },
+        "category": {
+          "name": "Categoria"
+        },
+        "tag": {
+          "name": "Tag"
+        },
+        "limit": {
+          "name": "Limite"
+        },
+        "offset": {
+          "name": "Deslocamento"
+        }
+      }
+    },
+    "create_feed": {
+      "name": "Criar feed",
+      "description": "Criar feed.",
+      "fields": {
+        "name": {
+          "name": "Nome"
+        },
+        "url": {
+          "name": "URL"
+        },
+        "interval_minutes": {
+          "name": "Intervalo (minutos)"
+        },
+        "retention_days": {
+          "name": "Retenção (dias)"
+        },
+        "enabled": {
+          "name": "Ativado"
+        },
+        "mcp_enabled": {
+          "name": "Compartilhar com MCP"
+        }
+      }
+    },
+    "update_feed": {
+      "name": "Atualizar feed",
+      "description": "Atualizar feed.",
+      "fields": {
+        "feed_id": {
+          "name": "ID do feed"
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "url": {
+          "name": "URL"
+        },
+        "interval_minutes": {
+          "name": "Intervalo (minutos)"
+        },
+        "retention_days": {
+          "name": "Retenção (dias)"
+        },
+        "enabled": {
+          "name": "Ativado"
+        },
+        "mcp_enabled": {
+          "name": "Compartilhar com MCP"
+        }
+      }
+    },
+    "delete_feed": {
+      "name": "Excluir feed",
+      "description": "Excluir feed.",
+      "fields": {
+        "feed_id": {
+          "name": "ID do feed"
+        }
+      }
+    },
+    "get_feed": {
+      "name": "Obter feed",
+      "description": "Obter feed.",
+      "fields": {
+        "feed_id": {
+          "name": "ID do feed"
+        }
+      }
+    },
+    "list_feeds": {
+      "name": "Listar feeds",
+      "description": "Listar feeds.",
+      "fields": {}
+    },
+    "refresh_feed": {
+      "name": "Atualizar notícias",
+      "description": "Atualizar notícias.",
+      "fields": {
+        "feed_id": {
+          "name": "ID do feed"
+        }
+      }
+    },
+    "list_news": {
+      "name": "Listar notícias",
+      "description": "Listar notícias.",
+      "fields": {
+        "query": {
+          "name": "Busca"
+        },
+        "feed_id": {
+          "name": "ID do feed"
+        },
+        "unread": {
+          "name": "Não lidas"
+        },
+        "favorites": {
+          "name": "Favoritas"
+        },
+        "limit": {
+          "name": "Limite"
+        },
+        "offset": {
+          "name": "Deslocamento"
+        }
+      }
+    },
+    "get_news_article": {
+      "name": "Obter notícia",
+      "description": "Obter notícia.",
+      "fields": {
+        "article_id": {
+          "name": "ID da notícia"
+        }
+      }
+    },
+    "update_news_article": {
+      "name": "Atualizar notícia",
+      "description": "Atualizar notícia.",
+      "fields": {
+        "article_id": {
+          "name": "ID da notícia"
+        },
+        "read": {
+          "name": "Lida"
+        },
+        "favorite": {
+          "name": "Favorita"
+        }
+      }
+    },
+    "export_feeds": {
+      "name": "Exportar feeds",
+      "description": "Exportar feeds em formato OPML.",
+      "fields": {}
+    },
+    "import_feeds": {
+      "name": "Importar feeds",
+      "description": "Importar feeds OPML como privados e desativados.",
+      "fields": {
+        "opml": {
+          "name": "OPML"
+        }
+      }
     }
   },
   "options": {
@@ -281,7 +559,9 @@
           "conversation_agent": "Agente de conversa",
           "allowed_targets": "Destinos permitidos",
           "block_sensor": "Sensor de bloqueio de conversas (ligado bloqueia)",
-          "allow_prompt_templates": "Permitir templates Jinja cadastrados (somente usuários confiáveis)"
+          "allow_prompt_templates": "Permitir templates Jinja cadastrados (somente usuários confiáveis)",
+          "ai_task_entity": "AI Task padrão",
+          "allowed_event_entities": "Entidades permitidas para gatilhos"
         }
       }
     },

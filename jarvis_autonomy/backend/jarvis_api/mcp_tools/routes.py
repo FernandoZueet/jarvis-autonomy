@@ -17,7 +17,7 @@ async def state(registry):
         "tools": [{"id": spec.name, "title": spec.title, "description": spec.description,
                    "enabled": spec.name in enabled, "exposed": registry.available(spec, enabled)}
                   for spec in registry.tools.values() if spec.module == module]
-    } for module in ("tasks", "prompts")]}
+    } for module in dict.fromkeys(spec.module for spec in registry.tools.values())]}
 
 
 @router.get("/policy")
@@ -28,7 +28,7 @@ async def get_policy(request: Request, _actor: Actor):
 @router.patch("/policy/{key}")
 async def set_policy(key: str, request: Request, actor: Actor):
     registry = request.app.state.mcp_registry
-    if key not in registry.tools and key not in ("module:tasks", "module:prompts"):
+    if key not in registry.tools and key not in {f"module:{spec.module}" for spec in registry.tools.values()}:
         raise HTTPException(404, "Unknown exposure key")
     data = await read_json(request, SetEnabled)
     await to_thread(registry.policy.set, key, data.enabled, actor.id)

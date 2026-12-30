@@ -13,9 +13,12 @@ class Settings:
     task_token: str | None = field(default=None, repr=False)
     mcp_token: str | None = field(default=None, repr=False)
     mcp_allow_prompts: bool = False
+    daily_ai_limit: int = 100
     static_dir: Path = Path(__file__).resolve().parents[1] / "static"
 
     def __post_init__(self) -> None:
+        if type(self.daily_ai_limit) is not int or not 0 <= self.daily_ai_limit <= 1000:
+            raise ValueError("Invalid daily AI dispatch limit")
         for token in (self.bridge_token, self.task_token, self.mcp_token):
             if token is not None and not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", token):
                 raise ValueError("Invalid token format")
@@ -33,6 +36,7 @@ class Settings:
             task_token=os.environ.get("JARVIS_TASK_TOKEN") or None,
             mcp_token=os.environ.get("JARVIS_MCP_TOKEN") or None,
             mcp_allow_prompts=os.environ.get("JARVIS_MCP_ALLOW_PROMPTS", "false").lower() == "true",
+            daily_ai_limit=int(os.environ.get("JARVIS_DAILY_AI_LIMIT", "100")),
             data_dir=Path(os.environ.get("JARVIS_DATA_DIR", "/data/jarvis")),
             static_dir=Path(os.environ.get("JARVIS_STATIC_DIR", str(cls().static_dir))),
         )

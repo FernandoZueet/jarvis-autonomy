@@ -161,3 +161,24 @@ def test_saved_prompt_exposure_and_task_permissions(tmp_path):
         assert task["definition"]["payload"]["prompt_slug"] == "shared"
         policy(client, "module:prompts", False)
         assert call(client, "prompts_list", {}).get("isError")
+
+
+def test_mcp_event_inventory_and_numeric_schedule(tmp_path):
+    token = "t" * 43
+    app = create_app(Settings(data_dir=tmp_path, task_token=token, mcp_token=TOKEN))
+    with TestClient(app, base_url=URL, client=("172.30.32.2", 1234)) as client:
+        for key in ("module:tasks", "tasks_create", "tasks_targets", "module:events", "events_list_entities"):
+            policy(client, key)
+        args = {"name": "Hot room", "schedule_kind": "state", "event_entity_id": "sensor.temperature", "above": 30.0}
+        assert call(client, "tasks_create", args).get("isError")
+        assert call(client, "events_list_entities", {})["structuredContent"]["entity_ids"] == []
+        headers = {"Authorization": f"Bearer {token}", "X-Jarvis-Instance": app.state.instance_id}
+        assert client.put("/api/v1/bridge/dispatch/targets", headers=headers,
+                          json={"event_entities": ["sensor.temperature"]}).status_code == 204
+        assert call(client, "events_list_entities", {})["structuredContent"]["entity_ids"] == ["sensor.temperature"]
+        assert call(client, "tasks_targets", {})["structuredContent"]["targets"] == []
+        result = call(client, "tasks_create", args)
+        assert not result.get("isError"), result
+        assert result["structuredContent"]["definition"]["schedule"]["above"] == 30.0
+        policy(client, "events_list_entities", False)
+        assert call(client, "events_list_entities", {}).get("isError")

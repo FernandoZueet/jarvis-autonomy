@@ -109,3 +109,14 @@ scheduler concurrency. Use SQLite full-text search before evaluating embeddings.
 - https://www.home-assistant.io/actions/assist_satellite.start_conversation/
 - https://hacs.dev/docs/publish/integration/
 - https://hacs.dev/docs/publish/include/
+
+## Integrated domains (0.9.0)
+
+Memory CRUD and FTS5 search, news collection and retention, named prompt
+rendering, state-event scheduling and AI Task generation are independent
+modules in the same app. A single news worker performs bounded public feed
+requests independently of the one AI dispatch worker. A rolling 24-hour
+quota stored in SQLite limits prompt dispatch attempts (including uncertain
+attempts). No additional AI provider or database service is required.
+Home Assistant's existing task bridge provides low-frequency diagnostic
+counters and the companion AI Task selector.

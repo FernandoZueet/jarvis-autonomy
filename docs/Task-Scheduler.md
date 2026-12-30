@@ -124,3 +124,16 @@ Coverage includes phase-2 database migration, timezone-aware cron, validation,
 CRUD, manual execution, one-off completion, coalescing, concurrent claims,
 bounded history, dispatch failures, timeouts, cancellation and restart recovery, plus panel identity, CSRF
 protection, API validation, audit, manual runs and automatic test executions.
+
+## State and numeric events (0.9.0)
+
+The state schedule can queue a task when an explicitly approved entity changes
+to/from an exact state, or crosses into an exclusive numeric range. One pending
+occurrence per task, a durable cooldown and bounded forwarding avoid backlog
+replay. See [Events and Assist](Events-Assist.md).
+
+AI dispatch is also constrained by the `daily_ai_limit` app option (100 by
+default, 0 disables dispatch). A persistent rolling 24-hour reservation counts
+each authorized dispatch attempt, even if a later result is lost. Record-only
+tasks and render previews are unaffected. This is an aggregate budget, not
+a provider-specific billing limit.

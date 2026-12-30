@@ -11,3 +11,6 @@ CONF_CONVERSATION_AGENT = "conversation_agent"
 CONF_ALLOWED_TARGETS = "allowed_targets"
 CONF_BLOCK_SENSOR = "block_sensor"
 CONF_ALLOW_TEMPLATES = "allow_prompt_templates"
+
+CONF_AI_TASK_ENTITY = "ai_task_entity"
+CONF_ALLOWED_EVENT_ENTITIES = "allowed_event_entities"

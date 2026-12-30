@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ValidationError
 
 from ..panel import PanelActor, task_actor
-from .models import Run, Task
+from .models import Run, Task, StateEvent, StateTrigger
 from .dispatch import TargetInventory
 from .service import SetEnabled, TaskInput, TaskService
 
@@ -48,14 +48,41 @@ async def list_tasks(_actor: Actor, svc: Service,
 
 @router.post("", status_code=201)
 async def create_task(request: Request, actor: Actor, svc: Service) -> Task:
-    return await svc.create(await read_json(request, TaskInput), actor)
+    body = await read_json(request, TaskInput)
+    check_approved_entity(request, body)
+    return await svc.create(body, actor)
 
 
 @router.get("/targets")
 async def list_targets(request: Request, _actor: Actor) -> TargetInventory:
+    return current_inventory(request)
+
+
+def current_inventory(request: Request) -> TargetInventory:
     import time
     timestamp, inventory = request.app.state.target_inventory
     return inventory if timestamp and time.monotonic() - timestamp <= 120 else TargetInventory()
+
+
+def check_approved_entity(request: Request, data: TaskInput) -> None:
+    if isinstance(data.schedule, StateTrigger) and data.schedule.entity_id not in current_inventory(request).event_entities:
+        raise HTTPException(409, "Approve this event entity in the Home Assistant integration first")
+
+
+
+@router.post("/events")
+async def state_event(request: Request, _actor: Actor, svc: Service):
+    """Only the approved, authenticated HA bridge may submit state transitions."""
+    from asyncio import to_thread
+    if not getattr(request.state, "native_tasks_authenticated", False):
+        raise HTTPException(403, "State events require the Home Assistant bridge")
+    event = await read_json(request, StateEvent)
+    if event.entity_id not in current_inventory(request).event_entities:
+        raise HTTPException(403, "Entity is not approved for event forwarding")
+    queued = await to_thread(svc.store.queue_state_event, event, svc.scheduler.now())
+    if queued:
+        svc.scheduler.wake()
+    return {"queued": queued}
 
 
 @router.get("/{task_id}")
@@ -65,7 +92,9 @@ async def get_task(task_id: UUID, _actor: Actor, svc: Service) -> Task:
 
 @router.put("/{task_id}")
 async def edit_task(task_id: UUID, request: Request, actor: Actor, svc: Service) -> Task:
-    return await svc.edit(str(task_id), await read_json(request, TaskInput), actor)
+    body = await read_json(request, TaskInput)
+    check_approved_entity(request, body)
+    return await svc.edit(str(task_id), body, actor)
 
 
 @router.patch("/{task_id}/enabled")

@@ -11,15 +11,19 @@ MAX_RENDERED = 3000
 Slug = Annotated[str, Field(pattern=SLUG_PATTERN)]
 
 
+def bound_variables(value):
+    if len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode()) > 4096:
+        raise ValueError("Variables exceed 4 KiB")
+    return value
+
+
 class Variables(Model):
     variables: dict[str, JsonValue] = Field(default_factory=dict, max_length=32)
 
     @field_validator("variables")
     @classmethod
     def bounded_variables(cls, value):
-        if len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode()) > 4096:
-            raise ValueError("Variables exceed 4 KiB")
-        return value
+        return bound_variables(value)
 
 
 class RenderInput(Variables):
@@ -38,6 +42,12 @@ class PromptInput(Model):
     description: str = Field(default="", max_length=500)
     template: str = Field(min_length=1, max_length=MAX_TEMPLATE)
     mcp_enabled: bool = Field(default=False, strict=True)
+    default_variables: dict[str, JsonValue] = Field(default_factory=dict, max_length=32)
+
+    @field_validator("default_variables")
+    @classmethod
+    def bounded_defaults(cls, value):
+        return bound_variables(value)
 
     @field_validator("name", "template")
     @classmethod
@@ -69,5 +79,6 @@ class PromptRevision(Model):
     name: str
     description: str
     template: str
+    default_variables: dict[str, JsonValue] = Field(default_factory=dict, max_length=32)
     created_at: int
     created_by: str | None = None

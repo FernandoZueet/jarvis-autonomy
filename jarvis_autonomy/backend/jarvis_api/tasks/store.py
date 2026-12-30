@@ -6,7 +6,7 @@ from uuid import uuid4
 from sqlalchemy import MetaData, Table, select, update, delete, insert, func, text
 from sqlalchemy.engine import Engine
 
-from .models import Interval, Run, Task, TaskDefinition
+from .models import Interval, Run, Task, TaskDefinition, StateEvent, StateTrigger
 
 HISTORY_LIMIT = 100
 MAX_TASKS = 1000
@@ -76,6 +76,8 @@ class TaskStore:
     @staticmethod
     def _next(definition: TaskDefinition, now: int, enabled: bool) -> int | None:
         # Validate even disabled schedules, to avoid impossible dormant tasks.
+        if isinstance(definition.schedule, StateTrigger):
+            return None  # An approved HA state transition queues at most one run.
         next_run = definition.schedule.next_after(now)
         if next_run is None:
             raise TaskConflict("One-off schedule must be in the future")
@@ -117,6 +119,7 @@ class TaskStore:
             self._check_prompt_reference(conn, definition)
             # Preserve the pending occurrence when editing non-schedule fields.
             next_run = (task.next_run if task.definition.schedule == definition.schedule
+                        and not isinstance(definition.schedule, StateTrigger)
                         else self._next(definition, now, task.enabled))
             conn.execute(update(self.tasks).where(self.tasks.c.id == task_id).values(
                 definition=definition.model_dump(mode="json"), next_run=next_run,
@@ -145,6 +148,33 @@ class TaskStore:
             conn.execute(delete(self.tasks).where(self.tasks.c.id == task_id))
             self._audit(conn, actor_id, "task.delete", task_id)
 
+    def queue_state_event(self, event: StateEvent, now: int) -> int:
+        """Coalesce events into the normal single-worker queue, never create a backlog."""
+        # Refuse stale/future or unchanged events; HA uses UTC wall time.
+        if not now - 30 <= event.occurred_at <= now + 5 or event.old_state == event.new_state:
+            return 0
+        queued = 0
+        with self._write() as conn:
+            rows = conn.execute(select(self.tasks).where(
+                self.tasks.c.enabled.is_(True), self.tasks.c.next_run.is_(None),
+                func.json_extract(self.tasks.c.definition, "$.schedule.kind") == "state",
+                func.json_extract(self.tasks.c.definition, "$.schedule.entity_id") == event.entity_id,
+                ~self._running_tasks())).mappings().all()
+            for row in rows:
+                task = Task.model_validate(dict(row))
+                schedule = task.definition.schedule
+                if not isinstance(schedule, StateTrigger) or not schedule.matches(event):
+                    continue
+                # Manual and automatic runs both participate in the cooldown.
+                last = conn.execute(select(func.max(self.runs.c.started_at)).where(
+                    self.runs.c.task_id == task.id)).scalar_one()
+                if last is not None and now - last < schedule.cooldown_seconds:
+                    continue
+                conn.execute(update(self.tasks).where(self.tasks.c.id == task.id).values(
+                    next_run=now, updated_at=now))
+                queued += 1
+        return queued
+
     def next_due(self) -> int | None:
         with self.engine.connect() as conn:
             return conn.execute(select(func.min(self.tasks.c.next_run)).where(
@@ -168,6 +198,9 @@ class TaskStore:
                 if not task.enabled:
                     raise TaskConflict("Task is disabled")
                 self._assert_idle(conn, task_id)
+                if isinstance(task.definition.schedule, StateTrigger):
+                    # A manual run supersedes any pending transition.
+                    conn.execute(update(self.tasks).where(self.tasks.c.id == task.id).values(next_run=None))
             else:
                 row = conn.execute(select(self.tasks).where(
                     self.tasks.c.enabled.is_(True), self.tasks.c.next_run <= now,
@@ -180,16 +213,18 @@ class TaskStore:
             skipped = False
             if due is not None:
                 age = now - due
-                skipped = age > MISFIRE_GRACE and (
-                    task.definition.misfire == "skip" or age > MAX_CATCHUP_AGE)
                 schedule = task.definition.schedule
+                skipped = age > MISFIRE_GRACE and (
+                    isinstance(schedule, StateTrigger) or task.definition.misfire == "skip" or age > MAX_CATCHUP_AGE)
                 if isinstance(schedule, Interval):
                     # Preserve cadence and coalesce all missed intervals.
                     next_run = due + ((now - due) // schedule.seconds + 1) * schedule.seconds
+                elif isinstance(schedule, StateTrigger):
+                    next_run = None
                 else:
                     next_run = schedule.next_after(now)
                 conn.execute(update(self.tasks).where(self.tasks.c.id == task.id).values(
-                    next_run=next_run, enabled=next_run is not None, updated_at=now))
+                    next_run=next_run, enabled=isinstance(schedule, StateTrigger) or next_run is not None, updated_at=now))
             values = dict(id=str(uuid4()), task_id=task.id, scheduled_at=due, started_at=now,
                           finished_at=now if skipped else None,
                           status="skipped" if skipped else "running",
@@ -215,6 +250,10 @@ class TaskStore:
     def recover(self, now: int) -> int:
         """Call at startup with exclusive ownership of the scheduler process."""
         with self._write() as conn:
+            # State events are live-only. Drop pending transitions on app restart.
+            conn.execute(update(self.tasks).where(
+                func.json_extract(self.tasks.c.definition, "$.schedule.kind") == "state"
+            ).values(next_run=None))
             ids = conn.execute(select(self.runs.c.task_id).where(self.runs.c.status == "running")).scalars().all()
             result = conn.execute(update(self.runs).where(self.runs.c.status == "running").values(
                 status="interrupted", detail="uncertain_outcome", finished_at=now))

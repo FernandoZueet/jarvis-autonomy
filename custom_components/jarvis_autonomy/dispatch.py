@@ -18,16 +18,25 @@ START_CONVERSATION_FEATURE = 2  # HA Assist satellite feature bit; avoid importi
 
 
 def valid_target(value) -> bool:
-    return isinstance(value, str) and re.fullmatch(r"(conversation|assist_satellite)\.[a-z0-9_]{1,100}", value) is not None
+    return isinstance(value, str) and re.fullmatch(r"(conversation|assist_satellite|ai_task)\.[a-z0-9_]{1,100}", value) is not None
 
 
 def valid_agent(value) -> bool:
     return valid_target(value) and value.startswith("conversation.")
 
 
+def valid_ai_task(value) -> bool:
+    return valid_target(value) and value.startswith("ai_task.")
+
+
+def valid_event_entity(value) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,50}\.[a-z0-9_]{1,100}", value) is not None
+
+
 class PromptWorker:
     def __init__(self, hass: HomeAssistant, client: TaskBridgeClient, agent: str | None,
-                 allowed_targets=(), block_sensor: str | None = None, allow_templates: bool = False) -> None:
+                 allowed_targets=(), block_sensor: str | None = None, allow_templates: bool = False,
+                 default_ai_task: str | None = None, event_entities=()) -> None:
         self.hass, self.client = hass, client
         self.block_sensor = block_sensor
         self.allow_templates = allow_templates
@@ -36,6 +45,10 @@ class PromptWorker:
         self.allowed = {target for target in allowed_targets if valid_target(target)}
         if self.agent:
             self.allowed.add(self.agent)
+        self.default_ai_task = default_ai_task if valid_ai_task(default_ai_task) else None
+        if self.default_ai_task:
+            self.allowed.add(self.default_ai_task)
+        self.event_entities = {entity for entity in event_entities if valid_event_entity(entity)}
 
     async def _render(self, template, variables):
         async with self._render_lock:
@@ -43,7 +56,8 @@ class PromptWorker:
 
     async def async_publish_targets(self) -> None:
         await self.client.async_request("PUT", "dispatch/targets", {
-            "default_agent": self.agent, "targets": sorted(self.allowed), "templates_enabled": self.allow_templates})
+            "default_agent": self.agent, "targets": sorted(self.allowed), "templates_enabled": self.allow_templates,
+            "default_ai_task": self.default_ai_task, "event_entities": sorted(self.event_entities)})
 
     async def async_poll_once(self) -> None:
         job = await self.client.async_request("POST", "dispatch/next")
@@ -56,10 +70,11 @@ class PromptWorker:
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise BridgeError("Invalid dispatch identifier.") from exc
         prompt, deadline = job.get("prompt"), job.get("expires_at")
-        target = job.get("target") or self.agent
+        target = (self.default_ai_task if job.get("use_default_ai_task") is True else job.get("target") or self.agent)
+        approved_event = not job.get("event_entity") or job["event_entity"] in self.event_entities
         result = {"ok": False}
         state = self.hass.states.get(target) if valid_target(target) else None
-        if (job.get("template") is not None and state is not None and target in self.allowed
+        if (approved_event and job.get("template") is not None and state is not None and target in self.allowed
                 and state.state != STATE_UNAVAILABLE):
             try:
                 if self.allow_templates and prompt is None and type(deadline) is int and 1 < deadline - time.time() <= 60:
@@ -73,7 +88,7 @@ class PromptWorker:
             except Exception:
                 prompt = None
                 result["error"] = "template_invalid"
-        if (state is not None and target in self.allowed and state.state != STATE_UNAVAILABLE
+        if (approved_event and state is not None and target in self.allowed and state.state != STATE_UNAVAILABLE
                 and isinstance(prompt, str) and 0 < len(prompt.strip()) <= 3000
                 and type(deadline) is int and 1 < deadline - time.time() <= 60):
             try:
@@ -87,6 +102,13 @@ class PromptWorker:
                             result["ok"] = True
                             if isinstance(speech, str):
                                 result["output"] = speech[:4000]
+                    elif valid_ai_task(target) and self.hass.services.has_service("ai_task", "generate_data"):
+                        # Data generation only; never send attachments or a custom LLM API.
+                        answer = await self.hass.services.async_call("ai_task", "generate_data",
+                            {"entity_id": target, "task_name": "Jarvis Autonomy scheduled prompt", "instructions": prompt},
+                            blocking=True, return_response=True)
+                        if isinstance(answer, dict) and isinstance(answer.get("data"), str):
+                            result = {"ok": True, "output": answer["data"][:4000]}
                     elif target.startswith("assist_satellite."):
                         message = job.get("message")
                         blocked = self.block_sensor and not self.hass.states.is_state(self.block_sensor, "off")

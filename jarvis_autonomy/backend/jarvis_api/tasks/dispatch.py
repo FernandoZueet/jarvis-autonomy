@@ -5,21 +5,24 @@ from dataclasses import dataclass
 from typing import Generic, TypeVar, Literal
 from ..prompts.models import RenderInput, MAX_TEMPLATE, Variables
 
-from .models import Model, Task, Run
+from .models import Model, Task, Run, StateTrigger, ENTITY_ID_PATTERN
 from .store import TaskConflict
 from pydantic import Field, model_validator
 
 PROMPT_HANDLER = "ha.prompt"
 PROMPT_MAX_LENGTH = 3000
-TARGET_PATTERN = r"^(conversation|assist_satellite)\.[a-z0-9_]{1,100}$"
+TARGET_PATTERN = r"^(conversation|assist_satellite|ai_task)\.[a-z0-9_]{1,100}$"
 
 
 class TargetFields(Model):
     target: str | None = Field(default=None, pattern=TARGET_PATTERN)
     message: str | None = Field(default=None, min_length=1, max_length=1000)
+    use_default_ai_task: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
     def check_target(self):
+        if self.use_default_ai_task and self.target is not None:
+            raise ValueError("Choose either default AI Task or an explicit target")
         satellite = self.target is not None and self.target.startswith("assist_satellite.")
         if (satellite and not (self.message and self.message.strip())) or (not satellite and self.message is not None):
             raise ValueError("An opening message is required only for satellite conversations")
@@ -28,7 +31,9 @@ class TargetFields(Model):
 
 class TargetInventory(Model):
     default_agent: str | None = Field(default=None, pattern=r"^conversation\.[a-z0-9_]{1,100}$")
-    targets: list[str] = Field(default_factory=list, max_length=101)
+    targets: list[str] = Field(default_factory=list, max_length=102)
+    default_ai_task: str | None = Field(default=None, pattern=r"^ai_task\.[a-z0-9_]{1,100}$")
+    event_entities: list[str] = Field(default_factory=list, max_length=100)
     templates_enabled: bool = False
 
     @model_validator(mode="after")
@@ -36,6 +41,8 @@ class TargetInventory(Model):
         import re
         if any(not re.fullmatch(TARGET_PATTERN, item) for item in self.targets):
             raise ValueError("Invalid target entity")
+        if any(not re.fullmatch(ENTITY_ID_PATTERN, item) for item in self.event_entities):
+            raise ValueError("Invalid event entity")
         return self
 
 
@@ -44,6 +51,7 @@ class DispatchJob(TargetFields, Variables):
     prompt: str | None = Field(default=None, min_length=1, max_length=PROMPT_MAX_LENGTH)
     template: str | None = Field(default=None, min_length=1, max_length=MAX_TEMPLATE)
     expires_at: int
+    event_entity: str | None = Field(default=None, pattern=ENTITY_ID_PATTERN)
 
 
 class DispatchResult(Model):
@@ -113,7 +121,9 @@ class PromptDispatch(Handoff[DispatchJob]):
         payload = task.definition.payload
         return await self.submit(DispatchJob(run_id=run.id, prompt=payload.get("prompt"),
             template=template, variables=payload.get("variables", {}), target=payload.get("target"),
-            message=payload.get("message"), expires_at=int(time.time()) + task.definition.timeout_seconds))
+            message=payload.get("message"), use_default_ai_task=payload.get("use_default_ai_task", False),
+            event_entity=task.definition.schedule.entity_id if isinstance(task.definition.schedule, StateTrigger) else None,
+            expires_at=int(time.time()) + task.definition.timeout_seconds))
 
 
 class RenderDispatch(Handoff[RenderJob]):

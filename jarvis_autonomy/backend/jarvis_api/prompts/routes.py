@@ -49,6 +49,5 @@ async def revisions(slug: Slug, request: Request, _actor: Actor):
 @router.post("/{slug}/render")
 async def render(slug: Slug, request: Request, _actor: Actor):
     data = await read_json(request, Variables)
-    prompt = await to_thread(request.app.state.prompt_store.get, slug)
-    return {"output": await request.app.state.render_dispatch.render(
-        RenderInput(template=prompt.template, variables=data.variables))}
+    render_data = await to_thread(request.app.state.prompt_store.render_input, slug, data.variables)
+    return {"output": await request.app.state.render_dispatch.render(render_data)}

@@ -3,13 +3,17 @@ import { createRoot } from "react-dom/client";
 import { api, errorMessage } from "./api";
 import { McpPage } from "./mcp/McpPage";
 import { PromptsPage } from "./prompts/PromptsPage";
+import { MemoryPage } from "./memory/MemoryPage";
+import { NewsPage } from "./news/NewsPage";
 import { TasksPage } from "./tasks/TasksPage";
 import "./style.css";
 
 type Health = { status: "ok"; version: string; phase: string };
+type Stats = {active_tasks: number; next_execution: number | null; failed_tasks: number; memory_count: number; unread_news: number; active_feeds: number; prompt_count: number};
 
 function Overview() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -18,6 +22,7 @@ function Overview() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    api<Stats>("stats", {signal: controller.signal}).then(data => {if (!controller.signal.aborted) setStats(data);}).catch(() => {if (!controller.signal.aborted) setStats(null);});
     api<Health>("health", { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setHealth(data); })
       .catch(err => { if (!controller.signal.aborted) { setHealth(null); setError(errorMessage(err)); } })
@@ -32,12 +37,15 @@ function Overview() {
       <p role="status" className={error ? "error" : "status"}>{loading ? "Checking backend…" : error || "Backend connected"}</p>
       {health && !loading && <dl><div><dt>Version</dt><dd>{health.version}</dd></div><div><dt>Development phase</dt><dd>{health.phase}</dd></div></dl>}
     </section>
+    {stats && <section className="panel"><h2>Autonomy</h2><dl className="stats-grid">
+      {([["Active tasks",stats.active_tasks],["Failed tasks (24h)",stats.failed_tasks],["Memories",stats.memory_count],["Unread news",stats.unread_news],["Active feeds",stats.active_feeds],["Prompts",stats.prompt_count]] as const).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl><p className="muted">Next execution: {stats.next_execution ? new Date(stats.next_execution * 1000).toLocaleString() : "—"}</p></section>}
     <section className="panel"><h2>Integration</h2><p className="muted">The read-only Home Assistant bridge is available. Scheduled text prompts use the selected Home Assistant conversation agent.</p></section>
   </>;
 }
 
 function App() {
-  const [tab, setTab] = useState<"overview" | "tasks" | "mcp" | "prompts">("tasks");
+  const [tab, setTab] = useState<"overview" | "tasks" | "mcp" | "prompts" | "memory" | "news">("tasks");
   return <div className="app-shell">
     <aside className="sidebar">
       <header className="brand"><div className="mark" aria-hidden="true">J</div><div><strong>Jarvis Autonomy</strong><span>Home Assistant</span></div></header>
@@ -45,6 +53,8 @@ function App() {
         <button aria-current={tab === "overview" ? "page" : undefined} onClick={() => setTab("overview")}>Overview</button>
         <button aria-current={tab === "tasks" ? "page" : undefined} onClick={() => setTab("tasks")}>Tasks</button>
         <button aria-current={tab === "prompts" ? "page" : undefined} onClick={() => setTab("prompts")}>Prompts</button>
+        <button aria-current={tab === "memory" ? "page" : undefined} onClick={() => setTab("memory")}>Memory</button>
+        <button aria-current={tab === "news" ? "page" : undefined} onClick={() => setTab("news")}>News</button>
         <button aria-current={tab === "mcp" ? "page" : undefined} onClick={() => setTab("mcp")}>MCP tools</button>
       </nav>
     </aside>
@@ -52,6 +62,8 @@ function App() {
       <div hidden={tab !== "overview"}><Overview /></div>
       <div hidden={tab !== "tasks"}><TasksPage /></div>
       <div hidden={tab !== "prompts"}><PromptsPage /></div>
+      {tab === "memory" && <MemoryPage />}
+      {tab === "news" && <NewsPage />}
       {tab === "mcp" && <McpPage />}
     </main>
   </div>;

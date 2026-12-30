@@ -32,11 +32,13 @@ class TaskInput(TargetFields, Variables):
         if self.variables and not self.prompt_slug:
             raise TaskConflict("Variables require a saved prompt")
         active = bool(prompt or self.prompt_slug)
-        if not active and (self.target or self.message):
+        if not active and (self.target or self.message or self.use_default_ai_task):
             raise TaskConflict("A destination requires a prompt")
         payload = {"prompt": prompt} if prompt else {}
         if self.prompt_slug:
             payload.update(prompt_slug=self.prompt_slug, variables=self.variables)
+        if self.use_default_ai_task:
+            payload["use_default_ai_task"] = True
         if self.target:
             payload["target"] = self.target
         if self.message:

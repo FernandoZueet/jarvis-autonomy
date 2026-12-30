@@ -6,7 +6,7 @@ container, host port, OAuth server or broad Supervisor API access is required.
 
 ## Setup
 
-1. Update both components to 0.7.0. Generate a new dedicated token on your computer:
+1. Update both components to 0.9.0. Generate a new dedicated token on your computer:
    `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
 2. Set `mcp_token` in app Configuration; it must differ from `bridge_token`
    and `task_token`. Restart the app.
@@ -91,3 +91,14 @@ References:
 - https://www.home-assistant.io/integrations/mcp/
 - https://contributors.home-assistant.io/apps/guides/services-discovery/
 - https://py.sdk.modelcontextprotocol.io/
+
+## Integrated modules in 0.9.0
+
+Enable Memory, News or Events separately from Tasks and Prompts. Module
+and tool permissions remain deny-by-default. See [Memory](Memory.md),
+[News](News.md) and [Events and Assist](Events-Assist.md).
+The read-only `tasks_targets` and `events_list_entities` tools expose only
+the current approved destination/entity IDs, not HA state history. MCP may
+create approved state-transition tasks with exact states or `above`/`below`
+numeric crossing thresholds; it cannot emit HA state events. The configured
+daily AI dispatch cap applies to every real scheduled or manual dispatch.
