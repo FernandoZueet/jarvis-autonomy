@@ -1,0 +1,38 @@
+# Jarvis Autonomy
+
+A lightweight, modular autonomy layer for Home Assistant. It extends existing
+Home Assistant conversation agents rather than implementing a separate LLM
+runtime.
+
+**Status: Phase 1 — development foundation.** This is not a production release,
+an installable HACS integration, or a published Home Assistant app yet.
+
+## Scope
+
+The eventual product consists of a Home Assistant app (Docker) and a companion
+custom integration distributed through HACS. The app owns the domain logic,
+SQLite persistence, background processing, MCP tools and a React panel. The
+integration will be a thin asynchronous adapter for native actions and entities.
+
+See [Architecture](docs/Architecture.md),
+[Roadmap](docs/Roadmap.md), [Security](SECURITY.md), and
+[Development](docs/Development.md). Documentation, wiki pages, comments,
+commit messages and release notes are maintained in English.
+
+## Current implementation
+
+- FastAPI health endpoint and asynchronous startup.
+- React + TypeScript panel, built with relative assets for Ingress.
+- SQLite WAL database with a versioned Alembic migration and future identity,
+  roles, permissions, API key digests and audit data structures.
+- Ingress-only access boundary by default; loopback-only development mode.
+- Container build definition and app metadata.
+- Automated foundation tests.
+
+No login, MCP sessions, AI calls, task scheduler, native HA actions or feed
+fetcher are implemented in this phase. No production credentials are required.
+
+## Local development
+
+See [Development](docs/Development.md). The dashboard only reports real backend
+health; features listed as planned are not available yet.
