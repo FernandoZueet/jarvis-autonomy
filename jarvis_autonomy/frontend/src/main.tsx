@@ -33,7 +33,7 @@ function App() {
       <p role="status" className={error ? "error" : "status"}>{loading ? "Checking backend…" : error ?? "Backend connected"}</p>
       {health && !loading && <dl><div><dt>Version</dt><dd>{health.version}</dd></div><div><dt>Development phase</dt><dd>{health.phase}</dd></div></dl>}
     </section>
-    <section><h2>Foundation</h2><p>Task scheduling, memory, news feeds, prompts and Assist tools will be added in subsequent releases.</p></section>
+    <section><h2>Integration</h2><p>The authenticated integration bridge is available. Task scheduling, memory, news, prompts and Assist tools are planned.</p></section>
   </main>;
 }
 

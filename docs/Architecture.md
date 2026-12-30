@@ -68,8 +68,7 @@ and memory contents as data, not executable Jinja or system instructions.
 Ingress authenticates the panel through Home Assistant and is limited to the
 Supervisor proxy. Other MCP and native-action APIs will require explicit
 authentication, not trust merely because a request is on a local network.
-Plan the integration/app handshake, token issuance and rotation before exposing
-write endpoints. Do not use the highly privileged Supervisor Core API token by
+The development bridge implements an optional administrator-configured Bearer token for read-only status. Plan token issuance and rotation before exposing write endpoints. Do not use the highly privileged Supervisor Core API token by
 default without assessing whether a narrower adapter is possible.
 
 The initial database reserves users, roles, permissions, relationships, key

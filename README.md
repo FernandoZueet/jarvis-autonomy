@@ -4,8 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Phase 1 — development foundation.** This is not a production release,
-an installable HACS integration, or a published Home Assistant app yet.
+**Status: Phase 2 — development integration bridge.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -16,7 +15,7 @@ integration will be a thin asynchronous adapter for native actions and entities.
 
 See [Architecture](docs/Architecture.md),
 [Roadmap](docs/Roadmap.md), [Security](SECURITY.md), and
-[Development](docs/Development.md). Documentation, wiki pages, comments,
+[Development](docs/Development.md) and [Home Assistant Integration](docs/Home-Assistant-Integration.md). Documentation, wiki pages, comments,
 commit messages and release notes are maintained in English.
 
 ## Current implementation
@@ -27,12 +26,13 @@ commit messages and release notes are maintained in English.
   roles, permissions, API key digests and audit data structures.
 - Ingress-only access boundary by default; loopback-only development mode.
 - Container build definition and app metadata.
-- Automated foundation tests.
+- Automated foundation and bridge tests.
+- Opt-in token-protected status bridge, persistent app identity and companion integration source.
+- HACS metadata, config flow, connectivity entity, diagnostics and a read-only native action.
 
-No login, MCP sessions, AI calls, task scheduler, native HA actions or feed
-fetcher are implemented in this phase. No production credentials are required.
+No login, MCP sessions, AI calls, task scheduler or feed fetcher are implemented in this phase. Home Assistant OS runtime validation and HACS checks remain pending.
 
 ## Local development
 
-See [Development](docs/Development.md). The dashboard only reports real backend
+See [Development](docs/Development.md) and [Home Assistant Integration](docs/Home-Assistant-Integration.md). The dashboard only reports real backend
 health; features listed as planned are not available yet.

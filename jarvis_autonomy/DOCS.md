@@ -1,6 +1,3 @@
 # Jarvis Autonomy
 
-Development foundation only. The app currently exposes a health dashboard
-through Home Assistant Ingress. It does not execute tasks, call AI or expose MCP
-tools. The persistent database is stored in /data/jarvis. Do not use it as a
-production service before testing and integrating the remaining functionality.
+Development integration bridge. The health dashboard is available through Ingress. The optional bridge_token enables an authenticated read-only status endpoint for the companion Home Assistant integration. No tasks, AI calls or MCP tools are exposed yet. Persistent data is stored in /data/jarvis. See the repository integration guide for setup and security limitations.

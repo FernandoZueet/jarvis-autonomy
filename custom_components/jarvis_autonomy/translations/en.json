@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Jarvis Autonomy",
+        "description": "Enter the internal app hostname and bridge token configured in the app.",
+        "data": {
+          "app_host": "App hostname",
+          "bridge_token": "Bridge token"
+        }
+      },
+      "reconfigure": {
+        "title": "Connect to Jarvis Autonomy",
+        "description": "Enter the internal app hostname and bridge token configured in the app.",
+        "data": {
+          "app_host": "App hostname",
+          "bridge_token": "Bridge token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect to Jarvis Autonomy",
+        "description": "Enter the internal app hostname and bridge token configured in the app.",
+        "data": {
+          "app_host": "App hostname",
+          "bridge_token": "Bridge token"
+        }
+      }
+    },
+    "error": {
+      "invalid_input": "Enter a valid internal app hostname and URL-safe token.",
+      "invalid_auth": "The app rejected the bridge token.",
+      "unsupported_version": "The app bridge protocol is incompatible.",
+      "cannot_connect": "Unable to connect to the Jarvis app."
+    },
+    "abort": {
+      "already_configured": "This app is already configured.",
+      "unique_id_mismatch": "The application identity does not match.",
+      "reconfigure_successful": "Connection settings updated.",
+      "reauth_successful": "Authentication updated."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      }
+    }
+  },
+  "services": {
+    "get_status": {
+      "name": "Get status",
+      "description": "Return the most recently observed status of the app.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuration",
+          "description": "Select a loaded Jarvis Autonomy configuration."
+        }
+      }
+    }
+  }
+}

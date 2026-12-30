@@ -1,0 +1,83 @@
+"""Home Assistant 2026.12 integration unit tests with a mock bridge transport."""
+from tempfile import TemporaryDirectory
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
+from uuid import uuid4
+
+from homeassistant.config_entries import ConfigEntries, SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
+from custom_components.jarvis_autonomy.services import async_setup_services
+
+from custom_components.jarvis_autonomy.api import (
+    BridgeAuthError,
+    BridgeError,
+    BridgeStatus,
+    BridgeVersionError,
+    normalize_host,
+)
+from custom_components.jarvis_autonomy.config_flow import JarvisConfigFlow
+
+TOKEN = "x" * 43
+INPUT = {"app_host": "local-jarvis-autonomy", "bridge_token": TOKEN}
+
+
+class ConfigFlowTests(IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        self.directory = TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.hass = HomeAssistant(self.directory.name)
+        self.hass.config_entries = ConfigEntries(self.hass, {})
+        self.flow = JarvisConfigFlow()
+        self.flow.hass = self.hass
+        self.flow.handler = "jarvis_autonomy"
+        self.flow.context = {"source": SOURCE_USER}
+        self.flow.flow_id = "test-flow"
+        self.status = BridgeStatus(str(uuid4()), "0.2.0", 1)
+
+    async def test_form_and_success(self) -> None:
+        form = await self.flow.async_step_user()
+        self.assertEqual(form["type"], FlowResultType.FORM)
+        with patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
+            "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", return_value=self.status
+        ):
+            result = await self.flow.async_step_user(INPUT)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(result["data"], INPUT)
+        self.assertEqual(self.flow.context["unique_id"], self.status.instance_id)
+
+    async def test_connection_errors_and_recovery(self) -> None:
+        for exc, expected in (
+            (BridgeAuthError(), "invalid_auth"),
+            (BridgeVersionError(), "unsupported_version"),
+            (BridgeError(), "cannot_connect"),
+        ):
+            with patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
+                "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", side_effect=exc
+            ):
+                result = await self.flow.async_step_user(INPUT)
+            self.assertEqual(result["type"], FlowResultType.FORM)
+            self.assertEqual(result["errors"]["base"], expected)
+        await self.test_form_and_success()
+
+    async def test_invalid_input(self) -> None:
+        result = await self.flow.async_step_user({"app_host": "http://example.org", "bridge_token": TOKEN})
+        self.assertEqual(result["errors"]["base"], "invalid_input")
+        result = await self.flow.async_step_user({"app_host": "local-jarvis-autonomy", "bridge_token": "short"})
+        self.assertEqual(result["errors"]["base"], "invalid_input")
+
+    async def test_internal_host_validation(self) -> None:
+        self.assertEqual(normalize_host(" AABBCCDD-jarvis-autonomy "), "aabbccdd-jarvis-autonomy")
+        for invalid in ("localhost", "127.0.0.1", "http://local-jarvis-autonomy", "local-jarvis-autonomy:8099", "local-jarvis-autonomy.example.org"):
+            with self.assertRaises(ValueError):
+                normalize_host(invalid)
+
+    async def test_status_service_requires_loaded_entry(self) -> None:
+        async_setup_services(self.hass)
+        self.assertTrue(self.hass.services.has_service("jarvis_autonomy", "get_status"))
+        with self.assertRaises(ServiceValidationError):
+            await self.hass.services.async_call(
+                "jarvis_autonomy", "get_status", {"config_entry_id": "missing"},
+                blocking=True, return_response=True,
+            )

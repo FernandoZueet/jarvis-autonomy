@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Informe o hostname interno e o token de conexão configurado no aplicativo.",
+        "data": {
+          "app_host": "Hostname do aplicativo",
+          "bridge_token": "Token de conexão"
+        }
+      },
+      "reconfigure": {
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Informe o hostname interno e o token de conexão configurado no aplicativo.",
+        "data": {
+          "app_host": "Hostname do aplicativo",
+          "bridge_token": "Token de conexão"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Informe o hostname interno e o token de conexão configurado no aplicativo.",
+        "data": {
+          "app_host": "Hostname do aplicativo",
+          "bridge_token": "Token de conexão"
+        }
+      }
+    },
+    "error": {
+      "invalid_input": "Informe um hostname interno e token válidos.",
+      "invalid_auth": "O aplicativo rejeitou o token.",
+      "unsupported_version": "O protocolo de conexão é incompatível.",
+      "cannot_connect": "Não foi possível conectar ao aplicativo Jarvis."
+    },
+    "abort": {
+      "already_configured": "Este aplicativo já está configurado.",
+      "unique_id_mismatch": "A identidade do aplicativo não corresponde.",
+      "reconfigure_successful": "Configuração atualizada.",
+      "reauth_successful": "Autenticação atualizada."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      }
+    }
+  },
+  "services": {
+    "get_status": {
+      "name": "Consultar status",
+      "description": "Retorna o último status conhecido do aplicativo.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Configuração",
+          "description": "Selecione uma configuração carregada do Jarvis Autonomy."
+        }
+      }
+    }
+  }
+}

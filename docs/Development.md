@@ -37,7 +37,7 @@ npm run build
 ## Home Assistant packaging
 
 The app metadata and a two-stage Dockerfile are included for local testing;
-there is no published image or released HACS integration yet. The panel uses
+there is no published image or released HACS integration yet. See [Home Assistant Integration](Home-Assistant-Integration.md) for the development adapter and token configuration. The panel uses
 relative asset URLs for Ingress. Test the app in a non-production Home Assistant
 OS machine before installing in a live home. Do not disable protection mode
 to work around errors. On startup the container prepares only its private
@@ -46,3 +46,21 @@ data directory, then drops privileges before starting the service.
 A future public release will use prebuilt amd64 and aarch64 images on GHCR.
 The HACS component will be self-contained under custom_components/jarvis_autonomy/
 and only that component will be installed through HACS.
+
+## Integration unit tests
+
+Use a separate Python 3.14 environment for the Home Assistant integration
+to avoid mixing Home Assistant core dependencies with the app:
+
+```sh
+python3.14 -m venv .venv-ha
+. .venv-ha/bin/activate
+pip install homeassistant==2026.12.0
+python -m unittest discover -s tests/ha -v
+```
+
+The tests exercise the real Home Assistant config flow classes with a mocked
+bridge transport. A live Home Assistant OS installation and HACS installation
+remain required for end-to-end validation.
+
+GitHub Actions runs these app, frontend and integration checks on main and develop. Home Assistant/HACS release validation is a separate gate.

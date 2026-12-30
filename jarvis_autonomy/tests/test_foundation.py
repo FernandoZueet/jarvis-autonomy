@@ -15,7 +15,7 @@ def test_database_migrates_twice(tmp_path: Path) -> None:
     try:
         assert {"users", "roles", "permissions", "user_roles", "role_permissions", "api_keys", "audit_logs", "alembic_version"} <= set(inspect(engine).get_table_names())
         with engine.connect() as connection:
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0001_identity_foundation"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002_installation_identity"
             assert connection.exec_driver_sql("PRAGMA journal_mode").scalar_one() == "wal"
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
             assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar_one() == 0
@@ -27,7 +27,7 @@ def test_ingress_health(tmp_path: Path) -> None:
     with TestClient(app, client=("172.30.32.2", 5000)) as client:
         result = client.get("/api/v1/health")
         assert result.status_code == 200
-        assert result.json() == {"status": "ok", "version": "0.1.0", "phase": "foundation"}
+        assert result.json() == {"status": "ok", "version": "0.2.0", "phase": "integration"}
         assert result.headers["x-content-type-options"] == "nosniff"
 
 def test_direct_connection_and_header_spoof_rejected(tmp_path: Path) -> None:
@@ -51,3 +51,29 @@ def test_static_and_api_coexist(tmp_path: Path) -> None:
     with TestClient(app, client=("172.30.32.2", 5000)) as client:
         assert "Jarvis" in client.get("/").text
         assert client.get("/api/v1/health").status_code == 200
+
+
+def test_bridge_is_opt_in_and_token_protected(tmp_path: Path) -> None:
+    token = "x" * 43  # Test fixture only, never used as an actual credential.
+    disabled = create_app(Settings(data_dir=tmp_path))
+    with TestClient(disabled, client=("172.30.32.1", 5000)) as client:
+        assert client.get("/api/v1/bridge/status").status_code == 404
+
+    app = create_app(Settings(data_dir=tmp_path, bridge_token=token))
+    with TestClient(app, client=("172.30.32.1", 5000)) as client:
+        assert client.get("/api/v1/bridge/status").status_code == 401
+        assert client.get("/api/v1/bridge/status", headers={"Authorization": "Bearer incorrect"}).status_code == 401
+        result = client.get("/api/v1/bridge/status", headers={"Authorization": f"Bearer {token}"})
+        assert result.status_code == 200
+        assert result.json()["api_version"] == 1
+        assert result.json()["instance_id"] == initialize_database(tmp_path)
+        assert client.get("/api/v1/health", headers={"Authorization": f"Bearer {token}"}).status_code == 403
+        assert client.post("/api/v1/bridge/status", headers={"Authorization": f"Bearer {token}"}).status_code == 405
+
+
+def test_installation_identity_persists(tmp_path: Path) -> None:
+    from uuid import UUID
+    first = initialize_database(tmp_path)
+    assert str(UUID(first)) == first
+    assert initialize_database(tmp_path) == first
+    assert initialize_database(tmp_path / "other") != first

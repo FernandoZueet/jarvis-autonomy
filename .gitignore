@@ -8,3 +8,5 @@ node_modules/
 dist/
 .coverage
 .local-data/
+
+.venv-ha/
