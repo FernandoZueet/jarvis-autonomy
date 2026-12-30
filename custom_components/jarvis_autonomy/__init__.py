@@ -7,7 +7,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
 
 from .api import BridgeClient, TaskBridgeClient
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, DOMAIN
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_ALLOW_TEMPLATES, DOMAIN
 from .dispatch import PromptWorker, valid_agent
 from .coordinator import JarvisConfigEntry, JarvisCoordinator
 from .services import async_setup_services
@@ -44,8 +44,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
         if valid_agent(agent):
             coordinator.conversation_agent = agent
         worker = PromptWorker(hass, coordinator.task_client, agent, entry.options.get(CONF_ALLOWED_TARGETS, []),
-                              entry.options.get(CONF_BLOCK_SENSOR))
+                              entry.options.get(CONF_BLOCK_SENSOR),
+                              entry.options.get(CONF_ALLOW_TEMPLATES, False))
         entry.async_create_background_task(hass, worker.async_run(), "Jarvis prompt dispatch")
+        if worker.allow_templates:
+            entry.async_create_background_task(hass, worker.async_render_loop(), "Jarvis template renderer")
     return True
 
 

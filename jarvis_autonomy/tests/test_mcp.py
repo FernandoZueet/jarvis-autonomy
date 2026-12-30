@@ -140,3 +140,24 @@ def test_supervisor_discovery_payload_and_removal(tmp_path, monkeypatch):
     assert requests[1].get_method() == "DELETE"
     assert requests[1].full_url.endswith(discovery_id)
     assert not marker.exists()
+
+
+def test_saved_prompt_exposure_and_task_permissions(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, mcp_token=TOKEN, mcp_allow_prompts=True))
+    with TestClient(app, base_url=URL, client=("172.30.32.2", 1234)) as client:
+        for slug, allowed in (("private", False), ("shared", True)):
+            response = client.post("/api/v1/prompts", headers=PANEL, json={"name": slug, "slug": slug,
+                "template": "{{ 1+1 }}", "mcp_enabled": allowed})
+            assert response.status_code == 201, response.text
+        for key in ("module:prompts", "prompts_list", "prompts_render", "module:tasks", "tasks_create"):
+            policy(client, key)
+        shared = call(client, "prompts_list", {})["structuredContent"]["prompts"]
+        assert [item["slug"] for item in shared] == ["shared"]
+        assert "template" not in shared[0]
+        assert call(client, "prompts_render", {"slug": "private"}).get("isError")
+        args = {"name": "Schedule prompt", "schedule_kind": "interval", "interval_seconds": 60}
+        assert call(client, "tasks_create", {**args, "prompt_slug": "private"}).get("isError")
+        task = call(client, "tasks_create", {**args, "prompt_slug": "shared"})["structuredContent"]
+        assert task["definition"]["payload"]["prompt_slug"] == "shared"
+        policy(client, "module:prompts", False)
+        assert call(client, "prompts_list", {}).get("isError")

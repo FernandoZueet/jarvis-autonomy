@@ -3,7 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from uuid import uuid4
 
-from sqlalchemy import MetaData, Table, select, update, delete, insert, func
+from sqlalchemy import MetaData, Table, select, update, delete, insert, func, text
 from sqlalchemy.engine import Engine
 
 from .models import Interval, Run, Task, TaskDefinition
@@ -42,12 +42,12 @@ class TaskStore:
                 conn.rollback()
                 raise
 
-    def _audit(self, conn, actor_id: str | None, action: str, task_id: str) -> None:
+    def _audit(self, conn, actor_id: str | None, action: str, task_id: str, resource_type: str = "task") -> None:
         if actor_id is None:
             return
         conn.execute(insert(self.audit).values(
             id=str(uuid4()), actor_user_id=actor_id, action=action,
-            resource_type="task", resource_id=task_id, outcome="accepted"))
+            resource_type=resource_type, resource_id=task_id, outcome="accepted"))
         old = select(self.audit.c.id).order_by(
             self.audit.c.created_at.desc(), self.audit.c.id.desc()).offset(10_000)
         conn.execute(delete(self.audit).where(self.audit.c.id.in_(old)))
@@ -81,11 +81,18 @@ class TaskStore:
             raise TaskConflict("One-off schedule must be in the future")
         return next_run if enabled else None
 
+    @staticmethod
+    def _check_prompt_reference(conn, definition):
+        slug = definition.payload.get("prompt_slug")
+        if slug and not conn.execute(text("SELECT 1 FROM prompts WHERE slug=:slug"), {"slug": slug}).first():
+            raise TaskConflict("Saved prompt not found")
+
     def create(self, definition: TaskDefinition, now: int, *, enabled: bool = False,
                actor_id: str | None = None) -> Task:
         task_id = str(uuid4())
         next_run = self._next(definition, now, enabled)
         with self._write() as conn:
+            self._check_prompt_reference(conn, definition)
             if conn.execute(select(func.count()).select_from(self.tasks)).scalar_one() >= MAX_TASKS:
                 raise TaskConflict("Task limit reached")
             conn.execute(insert(self.tasks).values(
@@ -107,6 +114,7 @@ class TaskStore:
             self._assert_idle(conn, task_id)
             if task.enabled and task.definition.handler != definition.handler:
                 raise TaskConflict("Disable the task before changing its action")
+            self._check_prompt_reference(conn, definition)
             # Preserve the pending occurrence when editing non-schedule fields.
             next_run = (task.next_run if task.definition.schedule == definition.schedule
                         else self._next(definition, now, task.enabled))

@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Phase 3e — scheduled AI prompts.** This is not a production release or a validated HACS listing.
+**Status: Phase 6 — named Jinja prompts.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -46,9 +46,10 @@ commit messages and release notes are maintained in English.
   exposure, MCP-owned task isolation and opt-in prompt execution.
   See [MCP Tools](docs/MCP-Tools.md).
 
-No arbitrary service dispatch, separate login, feed fetcher or named prompt
-templates are exposed in this phase. Update both components to 0.7.0 for prompt
-execution and simplified native actions. See [Native Tasks](docs/Native-Tasks.md).
+Named Jinja prompts support CRUD, revision history, preview via Home Assistant,
+optional MCP exposure and a task source by slug. See [Prompts](docs/Prompts.md).
+No arbitrary service dispatch, separate login or feed fetcher is exposed in
+this phase. Update both components to 0.8.0 for named prompts. See [Native Tasks](docs/Native-Tasks.md).
 
 ## Local development
 

@@ -84,7 +84,10 @@ as panel authentication.
 | GET | /api/v1/tasks/{id}/runs | Read history (limit, offset) |
 | POST | /api/v1/tasks/{id}/runs | Run enabled task now |
 
-A create or update accepts name, schedule, misfire policy and optional prompt. Handler
+A create or update accepts name, schedule, misfire policy and optional prompt.
+Version 0.8.0 additionally accepts a saved `prompt_slug` and variables as an
+alternative to text; the latest revision is resolved at execution. See
+[Prompts](Prompts.md). Handler
 name and payload are set by the application service; arbitrary actions cannot
 be injected. Requests to execute while the worker is busy return 409 instead
 of creating an unbounded queue. Application mutations use the same repository

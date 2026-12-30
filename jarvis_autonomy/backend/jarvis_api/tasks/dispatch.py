@@ -2,6 +2,8 @@
 import asyncio
 import time
 from dataclasses import dataclass
+from typing import Generic, TypeVar, Literal
+from ..prompts.models import RenderInput, MAX_TEMPLATE, Variables
 
 from .models import Model, Task, Run
 from .store import TaskConflict
@@ -27,6 +29,7 @@ class TargetFields(Model):
 class TargetInventory(Model):
     default_agent: str | None = Field(default=None, pattern=r"^conversation\.[a-z0-9_]{1,100}$")
     targets: list[str] = Field(default_factory=list, max_length=101)
+    templates_enabled: bool = False
 
     @model_validator(mode="after")
     def check_targets(self):
@@ -36,51 +39,64 @@ class TargetInventory(Model):
         return self
 
 
-class DispatchJob(TargetFields):
+class DispatchJob(TargetFields, Variables):
     run_id: str
-    prompt: str = Field(min_length=1, max_length=PROMPT_MAX_LENGTH)
+    prompt: str | None = Field(default=None, min_length=1, max_length=PROMPT_MAX_LENGTH)
+    template: str | None = Field(default=None, min_length=1, max_length=MAX_TEMPLATE)
     expires_at: int
 
 
 class DispatchResult(Model):
     ok: bool = Field(strict=True)
     output: str | None = Field(default=None, max_length=4000)
+    error: Literal["template_disabled", "template_invalid", "template_expensive", "template_length"] | None = None
+
+
+class RenderJob(RenderInput):
+    run_id: str
+    expires_at: int
+
+
+Job = TypeVar("Job", DispatchJob, RenderJob)
 
 
 @dataclass
-class Pending:
-    job: DispatchJob
+class Pending(Generic[Job]):
+    job: Job
     result: asyncio.Future[DispatchResult]
     delivered: bool = False
 
 
-class PromptDispatch:
+class Handoff(Generic[Job]):
+    """One in-flight request; do not replay uncertain delivery."""
     def __init__(self, enabled: bool):
         self.enabled = enabled
-        self.pending: Pending | None = None
+        self.pending: Pending[Job] | None = None
 
-    async def execute(self, task: Task, run: Run) -> str | None:
+    async def submit(self, job: Job) -> str | None:
         if not self.enabled or self.pending is not None:
-            raise TaskConflict("Prompt dispatch unavailable")
-        job = DispatchJob(run_id=run.id, prompt=task.definition.payload.get("prompt"),
-                          target=task.definition.payload.get("target"), message=task.definition.payload.get("message"),
-                          expires_at=int(time.time()) + task.definition.timeout_seconds)
+            raise TaskConflict("Dispatch unavailable or busy")
         pending = Pending(job, asyncio.get_running_loop().create_future())
         self.pending = pending
         try:
             result = await pending.result
             if not result.ok:
-                raise TaskConflict("Prompt execution rejected or failed")
+                messages = {
+                    "template_disabled": "Enable registered Jinja templates in Home Assistant integration options",
+                    "template_invalid": "Invalid Jinja template or missing variable",
+                    "template_expensive": "Template exceeded the rendering safety check",
+                    "template_length": "Template result must contain 1 to 3000 characters",
+                }
+                raise TaskConflict(messages.get(result.error, "Dispatch rejected or failed; check integration configuration and template"))
             return result.output
         finally:
             self.pending = None
 
-    def take(self) -> DispatchJob | None:
+    def take(self) -> Job | None:
         pending = self.pending
         if (pending is None or pending.delivered or pending.result.done()
                 or pending.job.expires_at <= time.time()):
             return None
-        # A lost response is deliberately not delivered again.
         pending.delivered = True
         return pending.job
 
@@ -90,3 +106,37 @@ class PromptDispatch:
                 or pending.result.done() or pending.job.expires_at <= time.time()):
             raise TaskConflict("Dispatch is no longer active")
         pending.result.set_result(result)
+
+
+class PromptDispatch(Handoff[DispatchJob]):
+    async def execute(self, task: Task, run: Run, template: str | None = None) -> str | None:
+        payload = task.definition.payload
+        return await self.submit(DispatchJob(run_id=run.id, prompt=payload.get("prompt"),
+            template=template, variables=payload.get("variables", {}), target=payload.get("target"),
+            message=payload.get("message"), expires_at=int(time.time()) + task.definition.timeout_seconds))
+
+
+class RenderDispatch(Handoff[RenderJob]):
+    def __init__(self, enabled: bool):
+        super().__init__(enabled)
+        self._available_at: float | None = None
+
+    def mark_available(self, available: bool):
+        self._available_at = time.monotonic() if available else None
+
+    def is_available(self):
+        return self.enabled and self._available_at is not None and time.monotonic() - self._available_at <= 120
+
+    async def render(self, data: RenderInput) -> str:
+        if not self.is_available():
+            raise TaskConflict("Enable registered Jinja templates in Home Assistant integration options and verify the connection")
+        from uuid import uuid4
+        try:
+            async with asyncio.timeout(20):
+                output = await self.submit(RenderJob(**data.model_dump(), run_id=str(uuid4()),
+                                                     expires_at=int(time.time()) + 20))
+        except TimeoutError:
+            raise TaskConflict("Template renderer unavailable or timed out") from None
+        if not output or len(output) > PROMPT_MAX_LENGTH:
+            raise TaskConflict("Template result is empty or too long")
+        return output

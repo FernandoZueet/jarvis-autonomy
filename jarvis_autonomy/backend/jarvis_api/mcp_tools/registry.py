@@ -10,6 +10,7 @@ from pydantic import Field, ValidationError
 
 from ..panel import PanelActor
 from ..tasks.models import Model
+from ..prompts.models import Slug, Variables, RenderInput
 from ..tasks.service import SetEnabled, TaskInput, TaskService
 from ..tasks.dispatch import PROMPT_MAX_LENGTH, TargetFields
 from ..tasks.store import TaskConflict, TaskNotFound
@@ -39,6 +40,9 @@ class Create(TargetFields):
     misfire: Literal["skip", "run_once"] = "skip"
     prompt: str | None = Field(default=None, min_length=1, max_length=PROMPT_MAX_LENGTH)
 
+    prompt_slug: Slug | None = None
+    variables_json: str | None = Field(default=None, max_length=4096, description="JSON object of data variables, only for saved prompts")
+
     def task_input(self):
         values = {"once": self.at, "interval": self.interval_seconds, "cron": self.cron_expression}
         if values[self.schedule_kind] is None or sum(value is not None for value in values.values()) != 1:
@@ -50,7 +54,13 @@ class Create(TargetFields):
             schedule["seconds"] = self.interval_seconds
         else:
             schedule.update(expression=self.cron_expression, timezone=self.timezone)
-        return TaskInput(name=self.name, schedule=schedule, misfire=self.misfire, prompt=self.prompt, target=self.target, message=self.message)
+        return TaskInput(name=self.name, schedule=schedule, misfire=self.misfire, prompt=self.prompt, target=self.target, message=self.message, prompt_slug=self.prompt_slug,
+                         variables=json.loads(self.variables_json) if self.variables_json else {})
+
+
+class PromptRef(Model):
+    slug: Slug
+    variables_json: str | None = Field(default=None, max_length=4096)
 
 
 class Update(TaskId, Create):
@@ -94,20 +104,23 @@ class ToolSpec:
 
 class ToolRegistry:
     def __init__(self, policy: ExposurePolicy, service: TaskService, actor: PanelActor,
-                 allow_prompts: bool, configured: bool):
+                 allow_prompts: bool, configured: bool, prompt_store, renderer):
         self.policy, self.service, self.actor = policy, service, actor
         self.allow_prompts, self.configured = allow_prompts, configured
+        self.prompt_store, self.renderer = prompt_store, renderer
         self.tools = {spec.name: spec for spec in self._specs()}
 
     def _specs(self):
         return [
             ToolSpec("tasks_list", "List tasks", "List only tasks owned by this MCP workspace.", Page, self.list, True),
             ToolSpec("tasks_get", "Get task", "Read a task in this MCP workspace by its ID.", TaskId, self.get, True),
-            ToolSpec("tasks_create", "Create task", "Create a disabled schedule. Provide a text prompt for the default or explicitly selected HA conversation agent. A satellite target starts a voice conversation and requires an opening message. Omit prompt for a record-only test. Enable separately only when requested.", Create, self.create),
+            ToolSpec("tasks_create", "Create task", "Create a disabled schedule. Provide text prompt or prompt_slug for the default or explicitly selected HA conversation agent. A satellite target starts a voice conversation and requires an opening message. Omit prompt for a record-only test. Enable separately only when requested.", Create, self.create),
             ToolSpec("tasks_update", "Update task", "Replace an existing MCP-owned task definition; disable before changing action type.", Update, self.update, destructive=True),
             ToolSpec("tasks_set_enabled", "Enable or disable task", "Explicitly enable or disable an MCP-owned task.", Enable, self.enable, destructive=True),
             ToolSpec("tasks_delete", "Delete task", "Permanently delete an MCP-owned task and its history; only when requested.", TaskId, self.delete, destructive=True),
             ToolSpec("tasks_run", "Run task now", "Execute an enabled MCP-owned task immediately; only when requested.", TaskId, self.run, destructive=True),
+            ToolSpec("prompts_list", "List saved prompts", "List saved prompts explicitly shared with MCP, including names, slugs and descriptions.", Page, self.list_prompts, True, module="prompts"),
+            ToolSpec("prompts_render", "Render saved prompt", "Render a shared saved prompt with live Home Assistant state. Does not call the AI or execute actions.", PromptRef, self.render_prompt, True, module="prompts"),
             ToolSpec("tasks_history", "Task history", "Read execution history of an MCP-owned task.", History, self.history, True),
         ]
 
@@ -143,6 +156,25 @@ class ToolRegistry:
         if prompt is not None and not self.allow_prompts:
             raise TaskConflict("AI prompts not approved for MCP")
 
+    async def _check_saved(self, slug):
+        if slug is not None:
+            self._check_prompt(slug)
+            prompt = await to_thread(self.prompt_store.get, slug)
+            if not prompt.mcp_enabled:
+                raise TaskConflict("Prompt is not shared with MCP")
+            return prompt
+
+    async def list_prompts(self, data):
+        prompts = await to_thread(self.prompt_store.list, mcp_only=True)
+        return {"prompts": prompts[data.offset:data.offset + data.limit]}
+
+    async def render_prompt(self, data):
+        # Sharing metadata is separate from granting execution. Rendering requires
+        # both the explicit MCP execution capability and the render tool toggle.
+        prompt = await self._check_saved(data.slug)
+        variables = json.loads(data.variables_json) if data.variables_json else {}
+        return {"output": await self.renderer.render(RenderInput(template=prompt.template, variables=variables))}
+
     async def _owned(self, data):
         task = await self.service.get(str(data.task_id))
         if task.owner_id != self.actor.id:
@@ -158,11 +190,13 @@ class ToolRegistry:
 
     async def create(self, data):
         self._check_prompt(data.prompt)
+        await self._check_saved(data.prompt_slug)
         return (await self.service.create(data.task_input(), self.actor)).model_dump(mode="json")
 
     async def update(self, data):
         await self._owned(data)
         self._check_prompt(data.prompt)
+        await self._check_saved(data.prompt_slug)
         definition = data.task_input()
         return (await self.service.edit(str(data.task_id), definition, self.actor)).model_dump(mode="json")
 
@@ -170,6 +204,7 @@ class ToolRegistry:
         task = await self._owned(data)
         if data.enabled:
             self._check_prompt(task.definition.payload.get("prompt"))
+            await self._check_saved(task.definition.payload.get("prompt_slug"))
         return (await self.service.enable(str(data.task_id), SetEnabled(enabled=data.enabled), self.actor)).model_dump(mode="json")
 
     async def delete(self, data):
@@ -180,6 +215,7 @@ class ToolRegistry:
     async def run(self, data):
         task = await self._owned(data)
         self._check_prompt(task.definition.payload.get("prompt"))
+        await self._check_saved(task.definition.payload.get("prompt_slug"))
         return (await self.service.run(str(data.task_id), self.actor)).model_dump(mode="json")
 
     async def history(self, data):

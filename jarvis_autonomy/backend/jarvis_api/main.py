@@ -14,19 +14,21 @@ from .database import initialize_database, make_engine
 from .settings import Settings
 from .panel import SUPERVISOR_INGRESS, PanelActor, _resolve_user
 from .tasks.routes import router as tasks_router, read_json
-from .tasks.dispatch import PROMPT_HANDLER, DispatchResult, PromptDispatch, TargetInventory
+from .tasks.dispatch import PROMPT_HANDLER, DispatchResult, PromptDispatch, TargetInventory, RenderDispatch
 from .tasks.scheduler import TaskScheduler
 from .tasks.service import TaskService, TEST_HANDLER, record_execution
 from .tasks.store import TaskConflict, TaskNotFound, TaskStore
+from .prompts.store import PromptStore
+from .prompts.routes import router as prompts_router
 from .mcp_tools.policy import ExposurePolicy
 from .mcp_tools.registry import ToolRegistry
 from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
 from .mcp_tools.discovery import publish_discovery
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
-NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch")
+NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/render")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings.from_env()
@@ -40,6 +42,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             store = await to_thread(TaskStore, engine)
             dispatch = PromptDispatch(config.task_token is not None)
             _app.state.dispatch = dispatch
+            prompt_store = PromptStore(store)
+            _app.state.prompt_store = prompt_store
+            renderer = RenderDispatch(config.task_token is not None)
+            _app.state.render_dispatch = renderer
             _app.state.target_inventory = (0.0, TargetInventory())
             def resolve_mcp():
                 with engine.connect() as conn:
@@ -55,13 +61,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if mcp_id is not None and task.owner_id == mcp_id:
                     if not mcp_configured or not config.mcp_allow_prompts:
                         raise TaskConflict("MCP prompt authorization revoked")
-                return await dispatch.execute(task, run)
+                template = None
+                if slug := task.definition.payload.get("prompt_slug"):
+                    prompt = await to_thread(prompt_store.get, slug)
+                    if task.owner_id == mcp_id and mcp_id is not None and not prompt.mcp_enabled:
+                        raise TaskConflict("MCP access to saved prompt revoked")
+                    if not renderer.is_available():
+                        raise TaskConflict("Template renderer unavailable")
+                    template = prompt.template
+                return await dispatch.execute(task, run, template)
 
             scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution, PROMPT_HANDLER: execute_prompt})
             await to_thread(store.recover, scheduler.now())
             _app.state.task_service = TaskService(store, scheduler)
             registry = ToolRegistry(ExposurePolicy(engine), _app.state.task_service,
-                PanelActor(mcp_id or ""), config.mcp_allow_prompts, mcp_configured)
+                PanelActor(mcp_id or ""), config.mcp_allow_prompts, mcp_configured, prompt_store, renderer)
             _app.state.mcp_registry = registry
             manager = make_manager(registry, VERSION)
             _app.state.mcp_manager = manager
@@ -126,7 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/health")
     async def health() -> dict[str, str]:
-        return {"status": "ok", "version": VERSION, "phase": "prompt-tasks"}
+        return {"status": "ok", "version": VERSION, "phase": "prompts"}
 
     @app.get(BRIDGE_STATUS_PATH)
     async def bridge_status() -> dict[str, str | int]:
@@ -135,7 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(TaskNotFound)
     async def missing_task(_request: Request, _exc: TaskNotFound):
-        return JSONResponse({"detail": "Task not found"}, status_code=404)
+        return JSONResponse({"detail": "Resource not found"}, status_code=404)
 
     @app.exception_handler(TaskConflict)
     async def task_conflict(_request: Request, exc: TaskConflict):
@@ -150,11 +164,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tasks_router, prefix="/api/v1/tasks")
     app.include_router(tasks_router, prefix="/api/v1/bridge/tasks")
 
+    app.include_router(prompts_router, prefix="/api/v1/prompts")
+    app.include_router(prompts_router, prefix="/api/v1/bridge/prompts")
+
+    @app.post("/api/v1/bridge/render/next")
+    async def next_render():
+        job = app.state.render_dispatch.take()
+        return job if job is not None else Response(status_code=204)
+
+    @app.post("/api/v1/bridge/render/{run_id}/result", status_code=204)
+    async def finish_render(run_id: str, request: Request):
+        app.state.render_dispatch.finish(run_id, await read_json(request, DispatchResult))
+        return Response(status_code=204)
+
     @app.put("/api/v1/bridge/dispatch/targets", status_code=204)
     async def update_targets(request: Request):
         import time
         inventory = await read_json(request, TargetInventory)
         app.state.target_inventory = (time.monotonic(), inventory)
+        app.state.render_dispatch.mark_available(inventory.templates_enabled)
         return Response(status_code=204)
 
     @app.post("/api/v1/bridge/dispatch/next")

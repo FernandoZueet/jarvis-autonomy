@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, errorMessage } from "./api";
 import { McpPage } from "./mcp/McpPage";
+import { PromptsPage } from "./prompts/PromptsPage";
 import { TasksPage } from "./tasks/TasksPage";
 import "./style.css";
 
@@ -36,19 +37,21 @@ function Overview() {
 }
 
 function App() {
-  const [tab, setTab] = useState<"overview" | "tasks" | "mcp">("tasks");
+  const [tab, setTab] = useState<"overview" | "tasks" | "mcp" | "prompts">("tasks");
   return <div className="app-shell">
     <aside className="sidebar">
       <header className="brand"><div className="mark" aria-hidden="true">J</div><div><strong>Jarvis Autonomy</strong><span>Home Assistant</span></div></header>
       <nav aria-label="Main navigation">
         <button aria-current={tab === "overview" ? "page" : undefined} onClick={() => setTab("overview")}>Overview</button>
         <button aria-current={tab === "tasks" ? "page" : undefined} onClick={() => setTab("tasks")}>Tasks</button>
+        <button aria-current={tab === "prompts" ? "page" : undefined} onClick={() => setTab("prompts")}>Prompts</button>
         <button aria-current={tab === "mcp" ? "page" : undefined} onClick={() => setTab("mcp")}>MCP tools</button>
       </nav>
     </aside>
     <main>{/* Keep the task page mounted to preserve unsaved edits during navigation. */}
       <div hidden={tab !== "overview"}><Overview /></div>
       <div hidden={tab !== "tasks"}><TasksPage /></div>
+      <div hidden={tab !== "prompts"}><PromptsPage /></div>
       {tab === "mcp" && <McpPage />}
     </main>
   </div>;

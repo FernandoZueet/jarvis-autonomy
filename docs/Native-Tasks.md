@@ -58,7 +58,7 @@ prompt tasks. Prompt text has a 3,000-character limit; omitting it creates a
 side-effect-free record-only test. Use the optional `target` field to select an allowed conversation entity or
 Assist satellite. For a satellite, provide an opening `message` as well as
 the prompt, which supplies the agent context. Named Jinja prompt references
-(`prompt_slug`) are planned for the Prompts module.
+(`prompt_slug`) are now supported in 0.8.0; see [Prompts](Prompts.md).
 
 ## Execution and safety
 

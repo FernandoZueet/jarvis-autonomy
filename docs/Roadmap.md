@@ -20,9 +20,10 @@ audit and recovery mechanisms have been tested.
 4. **Memory:** persistent CRUD, provenance, expiration, indexed text search.
 5. **News:** RSS/Atom ingestion, per-feed interval, safe HTTP, deduplication and
    retention; then favorites and OPML. Untrusted feed content cannot instruct tools.
-6. **Prompts:** named templates, preview, revision history, bounded composition,
-   restricted editing and integration with HA rendering. Add prompt_slug as a
-   schedule source, resolving the named template through the shared execution path.
+6. **Prompts (accelerated):** named templates, HA Jinja rendering, preview, bounded
+   revision history, task prompt_slug integration, native actions and individually
+   gated MCP read/render tools (implemented). Managed composition by slug and
+   default variables remain planned.
 7. **Assist and MCP controls:** dynamic default entity selectors, richer satellite support,
    per-tool and per-module exposure toggle, backend enforcement, proactive
    conversation blocking conditions and rate limits. MCP authentication and

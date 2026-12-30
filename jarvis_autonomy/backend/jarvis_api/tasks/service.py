@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from ..panel import PanelActor
+from ..prompts.models import Slug, Variables
 from .dispatch import PROMPT_HANDLER, PROMPT_MAX_LENGTH, TargetFields
 from .models import Model, Run, Schedule, Task, TaskDefinition
 from .scheduler import TaskScheduler
@@ -14,27 +15,36 @@ from .store import TaskConflict, TaskStore
 TEST_HANDLER = "system.record"
 
 
-class TaskInput(TargetFields):
+class TaskInput(TargetFields, Variables):
     name: str = Field(min_length=1, max_length=120)
     schedule: Schedule
     misfire: Literal["skip", "run_once"] = "skip"
     prompt: str | None = Field(default=None, min_length=1, max_length=PROMPT_MAX_LENGTH)
 
+    prompt_slug: Slug | None = None
+
     def definition(self, actor: PanelActor) -> TaskDefinition:
         prompt = self.prompt.strip() if self.prompt else None
         if self.prompt and not prompt:
             raise TaskConflict("Prompt cannot be blank")
-        if not prompt and (self.target or self.message):
+        if prompt and self.prompt_slug:
+            raise TaskConflict("Choose either text or a saved prompt")
+        if self.variables and not self.prompt_slug:
+            raise TaskConflict("Variables require a saved prompt")
+        active = bool(prompt or self.prompt_slug)
+        if not active and (self.target or self.message):
             raise TaskConflict("A destination requires a prompt")
         payload = {"prompt": prompt} if prompt else {}
+        if self.prompt_slug:
+            payload.update(prompt_slug=self.prompt_slug, variables=self.variables)
         if self.target:
             payload["target"] = self.target
         if self.message:
             payload["message"] = self.message.strip()
         return TaskDefinition(name=self.name, schedule=self.schedule, misfire=self.misfire,
-                              handler=PROMPT_HANDLER if prompt else TEST_HANDLER,
+                              handler=PROMPT_HANDLER if active else TEST_HANDLER,
                               payload=payload,
-                              timeout_seconds=60 if prompt else 30)
+                              timeout_seconds=60 if active else 30)
 
 
 class SetEnabled(Model):

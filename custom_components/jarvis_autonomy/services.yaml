@@ -15,6 +15,12 @@ create_task:
           options:
             - skip
             - run_once
+    prompt_slug:
+      selector:
+        text: {}
+    variables:
+      selector:
+        object: {}
     prompt:
       selector:
         text:
@@ -49,6 +55,12 @@ update_task:
           options:
             - skip
             - run_once
+    prompt_slug:
+      selector:
+        text: {}
+    variables:
+      selector:
+        object: {}
     prompt:
       selector:
         text:
@@ -127,3 +139,80 @@ get_task_runs:
           min: 0
           max: 100
           mode: box
+
+create_prompt:
+  fields:
+    slug:
+      required: true
+      selector:
+        text: {}
+    name:
+      required: true
+      selector:
+        text: {}
+    description:
+      selector:
+        text: {}
+    template:
+      required: true
+      selector:
+        text:
+          multiline: true
+    mcp_enabled:
+      selector:
+        boolean: {}
+update_prompt:
+  fields:
+    slug:
+      required: true
+      selector:
+        text: {}
+    revision:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    name:
+      required: true
+      selector:
+        text: {}
+    description:
+      selector:
+        text: {}
+    template:
+      required: true
+      selector:
+        text:
+          multiline: true
+    mcp_enabled:
+      selector:
+        boolean: {}
+delete_prompt:
+  fields:
+    slug:
+      required: true
+      selector:
+        text: {}
+get_prompt:
+  fields:
+    slug:
+      required: true
+      selector:
+        text: {}
+list_prompts: {}
+render_prompt:
+  fields:
+    slug:
+      required: true
+      selector:
+        text: {}
+    variables:
+      selector:
+        object: {}
+get_prompt_revisions:
+  fields:
+    slug:
+      required: true
+      selector:
+        text: {}

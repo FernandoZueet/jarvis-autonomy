@@ -30,10 +30,19 @@ DEFINITION = {
     vol.Required("schedule"): dict,
     vol.Optional("misfire", default="skip"): vol.In(("skip", "run_once")),
     vol.Optional("prompt"): vol.All(cv.string, vol.Length(min=1, max=3000)),
+    vol.Optional("prompt_slug"): vol.Match(r"^[a-z][a-z0-9_]{0,99}$"),
+    vol.Optional("variables"): dict,
     vol.Optional("target"): cv.entity_id,
     vol.Optional("message"): vol.All(cv.string, vol.Length(min=1, max=1000)),
 }
 ID = {vol.Required("task_id"): _task_id}
+SLUG = {vol.Required("slug"): vol.Match(r"^[a-z][a-z0-9_]{0,99}$")}
+PROMPT_DEFINITION = {
+    vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=120)),
+    vol.Optional("description", default=""): vol.All(cv.string, vol.Length(max=500)),
+    vol.Required("template"): vol.All(cv.string, vol.Length(min=1, max=8000)),
+    vol.Optional("mcp_enabled", default=False): cv.boolean,
+}
 
 
 @callback
@@ -55,15 +64,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, GET_STATUS, async_get_status,
         schema=vol.Schema(ENTRY), supports_response=SupportsResponse.ONLY)
 
-    def task_handler(method: str, path_template: str, *, definition=False, enabled=False):
+    def task_handler(method: str, path_template: str, *, definition=False, enabled=False, body_fields=None):
         async def handle(call: ServiceCall) -> ServiceResponse | None:
             co = coordinator(call)
             client = co.task_client
             if client is None:
                 raise ServiceValidationError("Configure the separate task token in integration options.")
             body = None
-            if definition:
-                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "prompt", "target", "message") if key in call.data}
+            if body_fields is not None:
+                body = {key: call.data[key] for key in body_fields if key in call.data}
+            elif definition:
+                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "prompt", "target", "message", "prompt_slug", "variables") if key in call.data}
             elif enabled:
                 body = {"enabled": call.data["enabled"]}
             path = path_template.format(**call.data)
@@ -74,7 +85,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             if method == "POST" and path.endswith("/runs") and isinstance(result, dict) and result.get("status") != "succeeded":
                 raise HomeAssistantError("Task execution did not succeed. Check execution history.")
             if call.return_response:
-                return {"tasks" if path_template.startswith("tasks?") else "runs": result} if isinstance(result, list) else result or {}
+                return {("tasks" if path_template.startswith("tasks?") else "prompts" if path_template == "prompts" else "revisions" if path_template.endswith("/revisions") else "runs"): result} if isinstance(result, list) else result or {}
             return None
         return handle
 
@@ -96,3 +107,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
         async_register_admin_service(hass, DOMAIN, action,
             task_handler(method, path, definition=definition, enabled=enabled),
             schema=vol.Schema(ENTRY | fields), supports_response=response)
+
+    prompt_actions = {
+        "create_prompt": ("POST", "prompts", SLUG | PROMPT_DEFINITION,
+                          ("slug", "name", "description", "template", "mcp_enabled"), SupportsResponse.OPTIONAL),
+        "update_prompt": ("PUT", "prompts/{slug}", SLUG | PROMPT_DEFINITION | {vol.Required("revision"): vol.All(int, vol.Range(min=1))},
+                          ("name", "description", "template", "mcp_enabled", "revision"), SupportsResponse.OPTIONAL),
+        "delete_prompt": ("DELETE", "prompts/{slug}", SLUG, None, SupportsResponse.NONE),
+        "get_prompt": ("GET", "prompts/{slug}", SLUG, None, SupportsResponse.ONLY),
+        "list_prompts": ("GET", "prompts", {}, None, SupportsResponse.ONLY),
+        "render_prompt": ("POST", "prompts/{slug}/render", SLUG | {vol.Optional("variables", default={}): dict},
+                          ("variables",), SupportsResponse.ONLY),
+        "get_prompt_revisions": ("GET", "prompts/{slug}/revisions", SLUG, None, SupportsResponse.ONLY),
+    }
+    for action, (method, path, fields, body_fields, response) in prompt_actions.items():
+        async_register_admin_service(hass, DOMAIN, action,
+            task_handler(method, path, body_fields=body_fields),
+            schema=vol.Schema(fields), supports_response=response)

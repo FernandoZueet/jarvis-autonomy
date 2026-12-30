@@ -13,11 +13,11 @@ Actor = Annotated[PanelActor, Depends(panel_actor)]
 async def state(registry):
     enabled = await to_thread(registry.policy.enabled)
     return {"configured": registry.configured, "modules": [{
-        "id": "tasks", "title": "Tasks", "enabled": "module:tasks" in enabled,
+        "id": module, "title": module.title(), "enabled": f"module:{module}" in enabled,
         "tools": [{"id": spec.name, "title": spec.title, "description": spec.description,
                    "enabled": spec.name in enabled, "exposed": registry.available(spec, enabled)}
-                  for spec in registry.tools.values() if spec.module == "tasks"]
-    }]}
+                  for spec in registry.tools.values() if spec.module == module]
+    } for module in ("tasks", "prompts")]}
 
 
 @router.get("/policy")
@@ -28,7 +28,7 @@ async def get_policy(request: Request, _actor: Actor):
 @router.patch("/policy/{key}")
 async def set_policy(key: str, request: Request, actor: Actor):
     registry = request.app.state.mcp_registry
-    if key not in registry.tools and key != "module:tasks":
+    if key not in registry.tools and key not in ("module:tasks", "module:prompts"):
         raise HTTPException(404, "Unknown exposure key")
     data = await read_json(request, SetEnabled)
     await to_thread(registry.policy.set, key, data.enabled, actor.id)

@@ -57,8 +57,10 @@ scripts instead of implementing a new notification engine.
 
 ## Prompt rendering
 
-Use Home Assistant's genuine Jinja renderer for HA functions. Only administrator
-approved templates can be executed. Named composition must have a documented,
+Use Home Assistant's genuine Jinja renderer for HA functions. Version 0.8.0
+implements named prompts, revisions, a separate preview handoff, explicit HA
+rendering opt-in and task slug references. See [Prompts](Prompts.md). Only
+trusted administrator-controlled users should author templates. Named composition must have a documented,
 bounded resolution strategy (including cycles and output limits); a custom
 prompt() helper is not assumed to be available natively. Keep untrusted news
 and memory contents as data, not executable Jinja or system instructions.

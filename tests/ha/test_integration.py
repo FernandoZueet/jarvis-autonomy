@@ -109,3 +109,24 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
             result = await self.hass.services.async_call("jarvis_autonomy", "list_tasks",
                 {}, blocking=True, return_response=True)
             self.assertEqual(result, {"tasks": [{"id": "created"}]})
+
+    async def test_native_prompt_services(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from homeassistant.config_entries import ConfigEntryState
+
+        async_setup_services(self.hass)
+        client = AsyncMock()
+        entry = SimpleNamespace(domain="jarvis_autonomy", state=ConfigEntryState.LOADED,
+                                runtime_data=SimpleNamespace(task_client=client))
+        with patch.object(ConfigEntries, "async_entries", return_value=[entry]):
+            client.async_request.return_value = {"slug": "morning", "revision": 1}
+            result = await self.hass.services.async_call("jarvis_autonomy", "create_prompt",
+                {"slug": "morning", "name": "Morning", "template": "{{ 1 + 1 }}"}, blocking=True, return_response=True)
+            self.assertEqual(result["slug"], "morning")
+            self.assertEqual(client.async_request.call_args.args[2]["template"], "{{ 1 + 1 }}")
+            client.async_request.return_value = {"output": "2"}
+            result = await self.hass.services.async_call("jarvis_autonomy", "render_prompt",
+                {"slug": "morning", "variables": {"name": "Fernando"}}, blocking=True, return_response=True)
+            self.assertEqual(result, {"output": "2"})
+            self.assertEqual(client.async_request.call_args.args, ("POST", "prompts/morning/render", {"variables": {"name": "Fernando"}}))

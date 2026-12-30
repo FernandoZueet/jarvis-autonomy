@@ -21,6 +21,10 @@ Do not expose it directly to the internet or deploy it as a production service.
 - MCP uses a dedicated bearer token, strict Host/Origin checks, bounded stateless
   requests, persisted module and per-tool policy, MCP ownership isolation and
   explicit opt-in to conversation prompts. See docs/MCP-Tools.md.
+- Named Jinja templates require explicit opt-in in the HA integration. Keep
+  authoring restricted to trusted users; MCP cannot write template source.
+  Sharing a prompt and enabling the MCP render tool grants access to the
+  rendered household data. The render safety check is not a hard sandbox.
 - External feeds require SSRF protections for resolved addresses and redirects,
   size and timeout limits, sanitization and safe parsing.
 - Treat imported news, external messages, memory and templates as separate trust

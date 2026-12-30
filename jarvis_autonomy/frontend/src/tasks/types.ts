@@ -8,13 +8,15 @@ export type TaskInput = {
   schedule: Schedule;
   misfire: "skip" | "run_once";
   prompt?: string;
+  prompt_slug?: string;
+  variables?: Record<string, unknown>;
   target?: string;
   message?: string;
 };
 
 export type Task = {
   id: string;
-  definition: TaskInput & { handler: string; payload: {prompt?: string; target?: string; message?: string} };
+  definition: TaskInput & { handler: string; payload: {prompt?: string; prompt_slug?: string; variables?: Record<string, unknown>; target?: string; message?: string} };
   enabled: boolean;
   next_run: number | null;
 };

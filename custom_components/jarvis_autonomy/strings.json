@@ -73,6 +73,12 @@
         },
         "message": {
           "name": "Opening message"
+        },
+        "prompt_slug": {
+          "name": "Prompt slug"
+        },
+        "variables": {
+          "name": "Variables"
         }
       }
     },
@@ -100,6 +106,12 @@
         },
         "message": {
           "name": "Opening message"
+        },
+        "prompt_slug": {
+          "name": "Prompt slug"
+        },
+        "variables": {
+          "name": "Variables"
         }
       }
     },
@@ -168,6 +180,95 @@
           "name": "Offset"
         }
       }
+    },
+    "create_prompt": {
+      "name": "Create prompt",
+      "description": "Create prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "description": {
+          "name": "Description"
+        },
+        "template": {
+          "name": "Jinja template"
+        },
+        "mcp_enabled": {
+          "name": "Share with MCP"
+        }
+      }
+    },
+    "update_prompt": {
+      "name": "Update prompt",
+      "description": "Update prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        },
+        "revision": {
+          "name": "Revision"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "description": {
+          "name": "Description"
+        },
+        "template": {
+          "name": "Jinja template"
+        },
+        "mcp_enabled": {
+          "name": "Share with MCP"
+        }
+      }
+    },
+    "delete_prompt": {
+      "name": "Delete prompt",
+      "description": "Delete prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        }
+      }
+    },
+    "get_prompt": {
+      "name": "Get prompt",
+      "description": "Get prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        }
+      }
+    },
+    "list_prompts": {
+      "name": "List prompts",
+      "description": "List prompts.",
+      "fields": {}
+    },
+    "render_prompt": {
+      "name": "Render prompt",
+      "description": "Render prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        },
+        "variables": {
+          "name": "Variables"
+        }
+      }
+    },
+    "get_prompt_revisions": {
+      "name": "Get prompt revisions",
+      "description": "Get prompt revisions.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        }
+      }
     }
   },
   "options": {
@@ -179,7 +280,8 @@
           "task_token": "Task token",
           "conversation_agent": "Conversation agent",
           "allowed_targets": "Allowed destinations",
-          "block_sensor": "Voice conversation block sensor (on blocks)"
+          "block_sensor": "Voice conversation block sensor (on blocks)",
+          "allow_prompt_templates": "Allow registered Jinja templates (trusted users only)"
         }
       }
     },

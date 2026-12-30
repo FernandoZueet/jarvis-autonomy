@@ -121,7 +121,7 @@ export function TasksPage() {
           <tbody>{tasks.map(task => {
             const supported = task.definition.handler !== "ha.script";
             return <tr key={task.id}>
-              <td><strong className="task-name">{task.definition.name}</strong><span className="schedule">{scheduleLabel(task.definition.schedule)}</span>{task.definition.handler === "ha.prompt" && <span className="schedule">{task.definition.payload.target ?? "Default conversation agent"}</span>}{!supported && <span className="schedule">Retired action — edit to add a prompt</span>}</td>
+              <td><strong className="task-name">{task.definition.name}</strong><span className="schedule">{scheduleLabel(task.definition.schedule)}</span>{task.definition.handler === "ha.prompt" && <span className="schedule">{task.definition.payload.target ?? "Default conversation agent"}{task.definition.payload.prompt_slug && " · " + task.definition.payload.prompt_slug}</span>}{!supported && <span className="schedule">Retired action — edit to add a prompt</span>}</td>
               <td><button type="button" role="switch" aria-label={`Enable ${task.definition.name}`} aria-checked={task.enabled} className={`switch ${task.enabled ? "on" : ""}`} disabled={busy || !supported} onClick={() => toggle(task)}><span className="switch-track" aria-hidden="true"/><span>{task.enabled ? "On" : "Off"}</span></button></td>
               <td className="next-time">{dateLabel(task.next_run)}</td>
               <td><div className="row-actions">

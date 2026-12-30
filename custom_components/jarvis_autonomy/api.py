@@ -111,7 +111,7 @@ class TaskBridgeClient:
             async with self._session.request(
                 method, self._base + path, json=body,
                 headers={"Authorization": f"Bearer {self._token}", "X-Jarvis-Instance": self._instance_id},
-                timeout=ClientTimeout(total=70 if method == "POST" and path.endswith("/runs") else 10),
+                timeout=ClientTimeout(total=70 if method == "POST" and path.endswith("/runs") else 25 if method == "POST" and path.endswith("/render") else 10),
                 allow_redirects=False,
             ) as response:
                 if response.status == 204:

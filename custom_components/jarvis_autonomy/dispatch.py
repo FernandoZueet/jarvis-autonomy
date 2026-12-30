@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.const import STATE_UNAVAILABLE, ATTR_SUPPORTED_FEATURES
 
 from .api import BridgeError, TaskBridgeClient
+from .render import async_render_prompt, PromptRenderError
 
 _LOGGER = logging.getLogger(__name__)
 START_CONVERSATION_FEATURE = 2  # HA Assist satellite feature bit; avoid importing optional components.
@@ -26,17 +27,23 @@ def valid_agent(value) -> bool:
 
 class PromptWorker:
     def __init__(self, hass: HomeAssistant, client: TaskBridgeClient, agent: str | None,
-                 allowed_targets=(), block_sensor: str | None = None) -> None:
+                 allowed_targets=(), block_sensor: str | None = None, allow_templates: bool = False) -> None:
         self.hass, self.client = hass, client
         self.block_sensor = block_sensor
+        self.allow_templates = allow_templates
+        self._render_lock = asyncio.Lock()
         self.agent = agent if valid_agent(agent) else None
         self.allowed = {target for target in allowed_targets if valid_target(target)}
         if self.agent:
             self.allowed.add(self.agent)
 
+    async def _render(self, template, variables):
+        async with self._render_lock:
+            return await async_render_prompt(self.hass, template, variables)
+
     async def async_publish_targets(self) -> None:
         await self.client.async_request("PUT", "dispatch/targets", {
-            "default_agent": self.agent, "targets": sorted(self.allowed)})
+            "default_agent": self.agent, "targets": sorted(self.allowed), "templates_enabled": self.allow_templates})
 
     async def async_poll_once(self) -> None:
         job = await self.client.async_request("POST", "dispatch/next")
@@ -52,6 +59,20 @@ class PromptWorker:
         target = job.get("target") or self.agent
         result = {"ok": False}
         state = self.hass.states.get(target) if valid_target(target) else None
+        if (job.get("template") is not None and state is not None and target in self.allowed
+                and state.state != STATE_UNAVAILABLE):
+            try:
+                if self.allow_templates and prompt is None and type(deadline) is int and 1 < deadline - time.time() <= 60:
+                    prompt = await self._render(job["template"], job.get("variables", {}))
+                else:
+                    prompt = None
+                    result["error"] = "template_disabled"
+            except PromptRenderError as exc:
+                prompt = None
+                result["error"] = exc.code
+            except Exception:
+                prompt = None
+                result["error"] = "template_invalid"
         if (state is not None and target in self.allowed and state.state != STATE_UNAVAILABLE
                 and isinstance(prompt, str) and 0 < len(prompt.strip()) <= 3000
                 and type(deadline) is int and 1 < deadline - time.time() <= 60):
@@ -90,4 +111,34 @@ class PromptWorker:
                 await self.async_poll_once()
             except BridgeError:
                 _LOGGER.debug("Task dispatch bridge is unavailable")
+            await asyncio.sleep(5)
+
+    async def async_render_once(self) -> None:
+        job = await self.client.async_request("POST", "render/next")
+        if job is None:
+            return
+        if not isinstance(job, dict):
+            raise BridgeError("Invalid render job")
+        try:
+            run_id = str(UUID(job["run_id"]))
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            raise BridgeError("Invalid render identifier") from exc
+        result = {"ok": False}
+        deadline = job.get("expires_at")
+        if self.allow_templates and type(deadline) is int and 1 < deadline - time.time() <= 20:
+            try:
+                result = {"ok": True, "output": await self._render(job.get("template"), job.get("variables", {}))}
+            except PromptRenderError as exc:
+                result["error"] = exc.code
+            except Exception:
+                result["error"] = "template_invalid"
+                _LOGGER.debug("Prompt template could not be rendered")
+        await self.client.async_request("POST", f"render/{run_id}/result", result)
+
+    async def async_render_loop(self) -> None:
+        while True:
+            try:
+                await self.async_render_once()
+            except BridgeError:
+                _LOGGER.debug("Prompt render bridge unavailable")
             await asyncio.sleep(5)

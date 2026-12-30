@@ -73,6 +73,12 @@
         },
         "message": {
           "name": "Mensagem inicial"
+        },
+        "prompt_slug": {
+          "name": "Slug do prompt"
+        },
+        "variables": {
+          "name": "Variáveis"
         }
       }
     },
@@ -100,6 +106,12 @@
         },
         "message": {
           "name": "Mensagem inicial"
+        },
+        "prompt_slug": {
+          "name": "Slug do prompt"
+        },
+        "variables": {
+          "name": "Variáveis"
         }
       }
     },
@@ -168,6 +180,95 @@
           "name": "Deslocamento"
         }
       }
+    },
+    "create_prompt": {
+      "name": "Criar prompt",
+      "description": "Criar prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "description": {
+          "name": "Descrição"
+        },
+        "template": {
+          "name": "Template Jinja"
+        },
+        "mcp_enabled": {
+          "name": "Compartilhar com MCP"
+        }
+      }
+    },
+    "update_prompt": {
+      "name": "Atualizar prompt",
+      "description": "Atualizar prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        },
+        "revision": {
+          "name": "Revisão"
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "description": {
+          "name": "Descrição"
+        },
+        "template": {
+          "name": "Template Jinja"
+        },
+        "mcp_enabled": {
+          "name": "Compartilhar com MCP"
+        }
+      }
+    },
+    "delete_prompt": {
+      "name": "Excluir prompt",
+      "description": "Excluir prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        }
+      }
+    },
+    "get_prompt": {
+      "name": "Obter prompt",
+      "description": "Obter prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        }
+      }
+    },
+    "list_prompts": {
+      "name": "Listar prompts",
+      "description": "Listar prompts.",
+      "fields": {}
+    },
+    "render_prompt": {
+      "name": "Renderizar prompt",
+      "description": "Renderizar prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        },
+        "variables": {
+          "name": "Variáveis"
+        }
+      }
+    },
+    "get_prompt_revisions": {
+      "name": "Obter revisões do prompt",
+      "description": "Obter revisões do prompt.",
+      "fields": {
+        "slug": {
+          "name": "Slug"
+        }
+      }
     }
   },
   "options": {
@@ -179,7 +280,8 @@
           "task_token": "Token de tarefas",
           "conversation_agent": "Agente de conversa",
           "allowed_targets": "Destinos permitidos",
-          "block_sensor": "Sensor de bloqueio de conversas (ligado bloqueia)"
+          "block_sensor": "Sensor de bloqueio de conversas (ligado bloqueia)",
+          "allow_prompt_templates": "Permitir templates Jinja cadastrados (somente usuários confiáveis)"
         }
       }
     },

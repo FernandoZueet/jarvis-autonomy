@@ -10,7 +10,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType, EntitySelector, EntitySelectorConfig
 
 from .api import BridgeAuthError, BridgeClient, BridgeError, BridgeVersionError, TaskBridgeClient, normalize_host, validate_token
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, DEFAULT_APP_HOST, DOMAIN
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_ALLOW_TEMPLATES, DEFAULT_APP_HOST, DOMAIN
 from .dispatch import valid_agent, valid_target
 
 
@@ -87,7 +87,10 @@ class JarvisOptionsFlow(OptionsFlowWithReload):
             agent = user_input.get(CONF_CONVERSATION_AGENT, "")
             targets = user_input.get(CONF_ALLOWED_TARGETS, [])
             block_sensor = user_input.get(CONF_BLOCK_SENSOR, "")
+            allow_templates = user_input.get(CONF_ALLOW_TEMPLATES, False)
             try:
+                if allow_templates and not token:
+                    raise ValueError("Template rendering requires task token")
                 if block_sensor and (not isinstance(block_sensor, str) or not block_sensor.startswith("binary_sensor.")):
                     raise ValueError("Invalid block sensor")
                 if not isinstance(targets, list) or len(targets) > 100 or any(not valid_target(item) for item in targets) or (targets and not token):
@@ -110,7 +113,7 @@ class JarvisOptionsFlow(OptionsFlowWithReload):
                         errors["base"] = "invalid_task_connection"
                 if not errors:
                     return self.async_create_entry(title="", data={
-                        CONF_TASK_TOKEN: token, CONF_CONVERSATION_AGENT: agent, CONF_ALLOWED_TARGETS: targets, CONF_BLOCK_SENSOR: block_sensor})
+                        CONF_TASK_TOKEN: token, CONF_CONVERSATION_AGENT: agent, CONF_ALLOWED_TARGETS: targets, CONF_BLOCK_SENSOR: block_sensor, CONF_ALLOW_TEMPLATES: allow_templates})
         defaults = user_input if user_input is not None else entry.options
         return self.async_show_form(step_id="init", errors=errors, data_schema=vol.Schema({
             vol.Optional(CONF_TASK_TOKEN, description={"suggested_value": defaults.get(CONF_TASK_TOKEN, "")}):
@@ -121,4 +124,5 @@ class JarvisOptionsFlow(OptionsFlowWithReload):
                 EntitySelector(EntitySelectorConfig(domain=["conversation", "assist_satellite"], multiple=True)),
             vol.Optional(CONF_BLOCK_SENSOR, description={"suggested_value": defaults.get(CONF_BLOCK_SENSOR, "")}):
                 EntitySelector(EntitySelectorConfig(domain="binary_sensor")),
+            vol.Optional(CONF_ALLOW_TEMPLATES, default=defaults.get(CONF_ALLOW_TEMPLATES, False)): bool,
         }))

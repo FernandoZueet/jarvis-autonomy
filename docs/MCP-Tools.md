@@ -70,7 +70,10 @@ Task fields for MCP are flat for compatibility with HA's schema converter:
 `cron_expression`, optional `timezone` (UTC default), `misfire`,
 and optional `prompt`, `target` (allowed conversation or Assist satellite
 entity) and `message` (opening speech, required only for satellite targets).
-Only one schedule parameter may be supplied.
+Only one schedule parameter may be supplied. Version 0.8.0 also supports
+`prompt_slug` and optional `variables_json` in place of free text, plus
+separately gated `prompts_list` and `prompts_render` tools. See
+[Prompts](Prompts.md) for individual prompt sharing and rendering permissions.
 
 ## Security and resources
 
