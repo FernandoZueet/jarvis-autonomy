@@ -6,8 +6,8 @@ import { parseVariables } from "./types";
 import type { Prompt, PromptRevision, PromptSummary } from "./types";
 
 const url = (slug: string) => "prompts/" + encodeURIComponent(slug);
-type Draft = Pick<Prompt, "slug" | "name" | "description" | "template" | "mcp_enabled"> & {revision?: number; default_variables: string};
-const blank = (): Draft => ({slug: "", name: "", description: "", template: "", mcp_enabled: false, default_variables: "{}"});
+type Draft = Pick<Prompt, "slug" | "name" | "description" | "template" | "mcp_enabled"> & {revision?: number};
+const blank = (): Draft => ({slug: "", name: "", description: "", template: "", mcp_enabled: false});
 
 export function PromptsPage() {
   const [items, setItems] = useState<PromptSummary[]>([]);
@@ -34,9 +34,8 @@ export function PromptsPage() {
   }, [refresh]);
 
   function open(next: Draft | Prompt) {
-    const {slug, name, description, template, mcp_enabled, revision, default_variables} = next;
-    setDraft({slug, name, description, template, mcp_enabled, revision,
-      default_variables: typeof default_variables === "string" ? default_variables : JSON.stringify(default_variables ?? {}, null, 2)}); setHistory(null); setPreview(null); setVariables("{}"); setDeleting(null); setError(""); setNotice("");
+    const {slug, name, description, template, mcp_enabled, revision} = next;
+    setDraft({slug, name, description, template, mcp_enabled, revision}); setHistory(null); setPreview(null); setVariables("{}"); setDeleting(null); setError(""); setNotice("");
   }
 
   async function action(work: () => Promise<void>) {
@@ -55,11 +54,11 @@ export function PromptsPage() {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft) return;
-    const {slug, revision, default_variables, ...body} = draft;
+    const {slug, revision, ...body} = draft;
     void action(async () => {
       const result = await api<Prompt>(revision ? url(slug) : "prompts", {
         method: revision ? "PUT" : "POST",
-        body: JSON.stringify({...body, default_variables: parseVariables(default_variables), ...(revision ? {revision} : {slug})}),
+        body: JSON.stringify({...body, ...(revision ? {revision} : {slug})}),
       });
       open(result); setNotice("Prompt saved."); setRefresh(n => n + 1);
     });
@@ -81,7 +80,6 @@ export function PromptsPage() {
           </div>
           <label className="field">Description<input maxLength={500} value={draft.description} onChange={e => field("description", e.target.value)} placeholder="Summarize the morning conditions"/></label>
           <label className="field">Jinja template<textarea className="template-editor" rows={10} required maxLength={8000} value={draft.template} onChange={e => field("template", e.target.value)} placeholder={'Today is {{ now().strftime("%A") }}. The outdoor temperature is {{ states("sensor.outdoor_temperature") }}. Prepare a brief summary.'}/><small>{draft.template.length}/8000 characters · Rendered by Home Assistant</small></label>
-          <label className="field">Default variables (JSON)<textarea className="template-editor" rows={4} value={draft.default_variables} onChange={e => field("default_variables", e.target.value)}/><small>Persisted with this prompt. Per-task and render variables override matching top-level keys.</small></label>
           <label className="prompt-check"><input type="checkbox" checked={draft.mcp_enabled} onChange={e => field("mcp_enabled", e.target.checked)}/> Share this prompt with MCP</label>
           <p className="muted">Only trusted users should edit templates. Sharing allows enabled MCP tools to read the metadata and render this prompt; the raw template is not exposed.</p>
           <div className="actions">
@@ -93,17 +91,17 @@ export function PromptsPage() {
       </form>
       <div className="preview-section">
         <h3>Render preview</h3>
-        <label className="field">Preview overrides (JSON)<textarea className="template-editor" rows={3} disabled={busy} value={variables} onChange={e => {setVariables(e.target.value); setPreview(null);}}/><small>Access default and override values using variables.name in Jinja.</small></label>
+        <label className="field">Preview variables (JSON)<textarea className="template-editor" rows={3} disabled={busy} value={variables} onChange={e => {setVariables(e.target.value); setPreview(null);}}/><small>Access supplied values using variables.name in Jinja.</small></label>
         <button disabled={busy || !draft.template.trim()} onClick={() => void action(async () => {
           setPreview(null);
-          const result = await api<{output: string}>("prompts/preview", {method: "POST", body: JSON.stringify({template: draft.template, variables: {...parseVariables(draft.default_variables), ...parseVariables(variables)}})});
+          const result = await api<{output: string}>("prompts/preview", {method: "POST", body: JSON.stringify({template: draft.template, variables: parseVariables(variables)})});
           setPreview(result.output);
         })}>{busy ? "Working…" : "Render preview"}</button>
         {preview !== null && <pre className="prompt-output">{preview}</pre>}
       </div>
       {history && <div className="preview-section"><h3>Revision history</h3><p className="muted">Restore content into the editor, then save as a new revision.</p>
         {history.map(item => <div className="mcp-tool" key={item.revision}><div><strong>Revision {item.revision}</strong><p className="muted">{dateLabel(item.created_at)}</p></div>
-          <button disabled={busy || item.revision === draft.revision} onClick={() => {setDraft({...draft, name:item.name, description:item.description, template:item.template, default_variables:JSON.stringify(item.default_variables ?? {}, null, 2)}); setPreview(null); setNotice("Revision loaded into editor. Save to restore.");}}>Restore</button></div>)}</div>}
+          <button disabled={busy || item.revision === draft.revision} onClick={() => {setDraft({...draft, name:item.name, description:item.description, template:item.template}); setPreview(null); setNotice("Revision loaded into editor. Save to restore.");}}>Restore</button></div>)}</div>}
     </section>}
     {deleting && <section className="panel confirm" role="alert"><h2>Delete {deleting.name}?</h2><p>Delete this prompt and its revisions. Prompts used by tasks cannot be deleted.</p><div className="actions"><button disabled={busy} onClick={() => setDeleting(null)}>Cancel</button><button className="danger" disabled={busy} onClick={() => void action(async () => {
       await api<void>(url(deleting.slug), {method: "DELETE"}); setDeleting(null); setNotice("Prompt deleted."); setRefresh(n => n + 1);

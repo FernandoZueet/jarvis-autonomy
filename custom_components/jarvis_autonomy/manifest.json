@@ -1,12 +1,17 @@
 {
   "domain": "jarvis_autonomy",
   "name": "Jarvis Autonomy",
-  "codeowners": ["@FernandoZueet"],
+  "codeowners": [
+    "@FernandoZueet"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/FernandoZueet/jarvis-autonomy",
   "integration_type": "service",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/FernandoZueet/jarvis-autonomy/issues",
   "requirements": [],
-  "version": "0.9.0"
+  "version": "0.10.0",
+  "after_dependencies": [
+    "hassio"
+  ]
 }

@@ -31,7 +31,6 @@ class JarvisCoordinator(DataUpdateCoordinator[BridgeStatus]):
         self.client = client
         self.task_client: TaskBridgeClient | None = None
         self.conversation_agent: str | None = None
-        self.stats: dict | None = None
         self.prompt_worker: PromptWorker | None = None
 
     async def _async_update_data(self) -> BridgeStatus:
@@ -43,16 +42,13 @@ class JarvisCoordinator(DataUpdateCoordinator[BridgeStatus]):
             raise UpdateFailed("Jarvis app status is unavailable.") from exc
         if status.instance_id != self.config_entry.unique_id:
             raise UpdateFailed("The configured application identity has changed.")
-        self.stats = None
-        if self.task_client is not None:
-            try:
-                value = await self.task_client.async_request("GET", "stats")
-                if isinstance(value, dict):
-                    self.stats = value
-            except BridgeError:
-                # The connectivity sensor still reports the read-only status.
-                pass
         return status
+
+    @property
+    def stats(self) -> dict[str, int | None] | None:
+        """The status token supplies diagnostics, even with native actions disabled."""
+        status = self.data_or_none
+        return status.stats if status is not None else None
 
 
 type JarvisConfigEntry = ConfigEntry[JarvisCoordinator]

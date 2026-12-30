@@ -37,7 +37,7 @@ npm run build
 ## Home Assistant packaging
 
 The app metadata and a two-stage Dockerfile are included for local testing;
-there is no published image or released HACS integration yet. See [Home Assistant Integration](Home-Assistant-Integration.md) for the development adapter and token configuration. The panel uses
+there is no published image or released HACS integration yet. See [Home Assistant Integration](Home-Assistant-Integration.md) for the development adapter and automatic discovery. The panel uses
 relative asset URLs for Ingress. Test the app in a non-production Home Assistant
 OS machine before installing in a live home. Do not disable protection mode
 to work around errors. On startup the container prepares only its private

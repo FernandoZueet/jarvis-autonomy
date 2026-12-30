@@ -39,7 +39,8 @@ class JarvisStatistic(CoordinatorEntity[JarvisCoordinator], SensorEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self.coordinator.stats is not None and self.entity_description.key in self.coordinator.stats
+        stats = self.coordinator.stats
+        return super().available and stats is not None and self.entity_description.key in stats
 
     @property
     def native_value(self):

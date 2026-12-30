@@ -6,22 +6,14 @@ One Jarvis integration configuration is supported per Home Assistant instance.
 
 ## Setup
 
-1. Back up the app and update both the app and integration to 0.7.0.
-2. Keep the existing read-only bridge configuration. If not configured, generate a
-   separate high-entropy task token:
-   `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
-3. Enter this value as `task_token` in app Configuration and restart the app.
-4. In Settings > Devices & services > Jarvis Autonomy > Configure, enter the
-   same task token and select the default conversation agent. Optionally select
-   additional permitted conversation agents and Assist satellites under Allowed
-   destinations. Choose a binary sensor to block satellite conversations (on,
-   unknown, unavailable or missing blocks; off permits). Save to reload.
-   Without a default agent, only explicitly allowed destinations can execute.
+1. Back up and update both components to 0.10.0.
+2. Start the app and confirm automatic integration discovery; reload an existing entry.
+3. Open Jarvis Settings. Select the default conversation agent, AI Task and
+   optional additional destinations and binary conversation block sensor.
+4. Use a trusted agent; its own permissions determine the effects of a prompt.
 
-The selected agent determines the connected AI provider and can use its own
-configured Home Assistant and MCP tools. Select it only if you trust these
-capabilities for autonomous execution. No conversation history or satellite
-pipeline is implicitly reused. To disable prompt dispatch, clear the default agent and allowed destinations; to revoke all task-bridge access, clear the task token.
+No manual credentials are required. Pause all AI dispatch with the daily
+limit set to zero; disable individual tasks to stop their schedules.
 
 ## Actions
 
@@ -54,7 +46,7 @@ data:
 
 Enable the returned task ID using `jarvis_autonomy.set_task_enabled`, or
 use the React panel. The panel also supports creating, editing and running
-prompt tasks. Prompt text has a 3,000-character limit; omitting it creates a
+prompt tasks. The prompt field accepts plain text or Jinja (evaluated by HA at execution), with a 3,000-character limit; omitting it creates a
 side-effect-free record-only test. Use the optional `target` field to select an allowed conversation entity or
 Assist satellite. For a satellite, provide an opening `message` as well as
 the prompt, which supplies the agent context. Named Jinja prompt references
@@ -74,7 +66,7 @@ responded. An idle satellite supporting START_CONVERSATION is required.
 The optional global binary sensor blocks proactive satellite starts unless
 its state is off. The worker checks the allowed destination list and sensor
 at execution time, independently of the panel. No arbitrary service names
-are accepted. AI Task generation remains a separate planned capability.
+are accepted. AI Task entities generate data without starting a conversation.
 
 Example:
 

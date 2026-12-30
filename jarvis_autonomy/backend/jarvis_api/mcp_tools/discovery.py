@@ -19,10 +19,25 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def publish_discovery(data_dir: Path, token: str | None) -> None:
+    host = socket.gethostname().lower().replace("_", "-")
+    if not valid_host(host, "ingress"):
+        return
+    _publish(data_dir, "mcp", {"url": f"http://{host}:8099/mcp", "token": token} if token else None)
+
+
+def publish_native_discovery(data_dir: Path, bridge_token: str, task_token: str, instance_id: str) -> None:
+    host = socket.gethostname().lower().replace("_", "-")
+    if not valid_host(host, "ingress"):
+        return
+    _publish(data_dir, "jarvis_autonomy", {"host": host, "bridge_token": bridge_token,
+        "task_token": task_token, "instance_id": instance_id})
+
+
+def _publish(data_dir: Path, service: str, config: dict | None) -> None:
     supervisor = os.environ.get("SUPERVISOR_TOKEN")
     if not supervisor:
         return
-    marker = data_dir / "mcp-discovery.json"
+    marker = data_dir / ("mcp-discovery.json" if service == "mcp" else "native-discovery.json")
     opener = build_opener(ProxyHandler({}), NoRedirect())
     headers = {"Authorization": "Bearer " + supervisor, "Content-Type": "application/json"}
 
@@ -43,15 +58,10 @@ def publish_discovery(data_dir: Path, token: str | None) -> None:
                 if exc.code != 404:
                     raise
             marker.unlink(missing_ok=True)
-        if token:
-            host = socket.gethostname().lower().replace("_", "-")
-            if not valid_host(host, "ingress"):
-                _LOG.warning("Unable to discover MCP: unsupported app hostname")
-                return
-            result = request("POST", "", {"service": "mcp", "config": {
-                "url": f"http://{host}:8099/mcp", "token": token}})
+        if config:
+            result = request("POST", "", {"service": service, "config": config})
             discovery_id = str(UUID(result["data"]["uuid"]))
             marker.write_text(json.dumps({"uuid": discovery_id}))
     except Exception:
         # Never log request headers, credentials or response bodies.
-        _LOG.warning("MCP discovery could not be refreshed")
+        _LOG.warning("Jarvis discovery could not be refreshed")

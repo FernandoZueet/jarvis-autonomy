@@ -1,6 +1,6 @@
 """Application factory and process lifecycle."""
 from contextlib import asynccontextmanager, suppress
-from asyncio import CancelledError, create_task, to_thread
+from asyncio import CancelledError, Lock, create_task, to_thread
 from ipaddress import ip_address
 from sqlalchemy import text
 from starlette.routing import Route
@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .database import initialize_database, make_engine
 from .settings import Settings
+from .credentials import provision_credentials
 from .panel import SUPERVISOR_INGRESS, PanelActor, _resolve_user, panel_actor
 from .tasks.routes import router as tasks_router, read_json
 from .tasks.dispatch import PROMPT_HANDLER, DispatchResult, PromptDispatch, TargetInventory, RenderDispatch
@@ -26,24 +27,35 @@ from .news.store import NewsStore
 from .news.service import NewsService
 from .news.routes import router as news_router
 from .quota import reserve_dispatch
+from .panel_settings import SettingsStore, initialize_policy, router as settings_router
+from .stats import collect_stats
 from .mcp_tools.policy import ExposurePolicy
 from .mcp_tools.registry import ToolRegistry
 from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
-from .mcp_tools.discovery import publish_discovery
+from .mcp_tools.discovery import publish_discovery, publish_native_discovery
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
-NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats")
+NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings.from_env()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        nonlocal config
+        config = await to_thread(provision_credentials, config)
         _app.state.instance_id = await to_thread(initialize_database, config.data_dir)
         engine = make_engine(config.data_dir / "jarvis.db")
         _app.state.engine = engine
+        _app.state.settings_store = SettingsStore(engine)
+        _app.state.settings_lock = Lock()
+        _app.state.policy_lock = Lock()
+        _app.state.entity_catalog = (0.0, [])
+        _app.state.runtime_policy = await to_thread(initialize_policy, engine, config)
+        _app.state.connection_config = {"bridge_configured": bool(config.bridge_token),
+            "task_configured": bool(config.task_token), "mcp_configured": bool(config.mcp_token)}
         try:
             store = await to_thread(TaskStore, engine)
             dispatch = PromptDispatch(config.task_token is not None)
@@ -69,7 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             async def execute_prompt(task, run):
                 if mcp_id is not None and task.owner_id == mcp_id:
-                    if not mcp_configured or not config.mcp_allow_prompts:
+                    if not mcp_configured or not _app.state.runtime_policy.mcp_allow_prompts:
                         raise TaskConflict("MCP prompt authorization revoked")
                 template = None
                 if slug := task.definition.payload.get("prompt_slug"):
@@ -81,16 +93,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     template = render_data.template
                     task = task.model_copy(update={"definition": task.definition.model_copy(update={
                         "payload": {**task.definition.payload, "variables": render_data.variables}})})
+                elif any(marker in (task.definition.payload.get("prompt") or "") for marker in ("{{", "{%", "{#")):
+                    # MCP-generated text cannot introduce arbitrary executable templates.
+                    if mcp_id is not None and task.owner_id == mcp_id:
+                        raise TaskConflict("MCP tasks must use a shared saved prompt for Jinja rendering")
+                    if not renderer.is_available():
+                        raise TaskConflict("Template renderer unavailable")
+                    template = task.definition.payload["prompt"]
                 if not config.task_token:
                     raise TaskConflict("Task bridge disabled")
-                await to_thread(reserve_dispatch, store, run.id, config.daily_ai_limit)
+                await to_thread(reserve_dispatch, store, run.id, _app.state.runtime_policy.daily_ai_limit)
                 return await dispatch.execute(task, run, template)
 
             scheduler = TaskScheduler(store, {TEST_HANDLER: record_execution, PROMPT_HANDLER: execute_prompt})
             await to_thread(store.recover, scheduler.now())
             _app.state.task_service = TaskService(store, scheduler)
             registry = ToolRegistry(ExposurePolicy(engine), _app.state.task_service,
-                PanelActor(mcp_id or ""), config.mcp_allow_prompts, mcp_configured, prompt_store, renderer,
+                PanelActor(mcp_id or ""), _app.state.runtime_policy.mcp_allow_prompts, mcp_configured, prompt_store, renderer,
                 memory_store, news.store, lambda: _app.state.target_inventory)
             _app.state.mcp_registry = registry
             manager = make_manager(registry, VERSION)
@@ -100,6 +119,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 news_worker = create_task(news.serve())
                 discovery = create_task(to_thread(publish_discovery, config.data_dir,
                     config.mcp_token if mcp_configured else None)) if config.mode == "ingress" else None
+                native_discovery = create_task(to_thread(publish_native_discovery, config.data_dir,
+                    config.bridge_token, config.task_token, _app.state.instance_id)) if config.automatic_credentials else None
                 try:
                     yield
                 finally:
@@ -110,6 +131,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             await background
                     if discovery:
                         await discovery
+                    if native_discovery:
+                        await native_discovery
         finally:
             await to_thread(engine.dispose)
 
@@ -162,9 +185,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "version": VERSION, "phase": "autonomy"}
 
     @app.get(BRIDGE_STATUS_PATH)
-    async def bridge_status() -> dict[str, str | int]:
+    async def bridge_status() -> dict:
         """Expose only basic status and a stable identity to the authenticated adapter."""
-        return {"status": "ok", "version": VERSION, "api_version": 1, "instance_id": app.state.instance_id}
+        return {"status": "ok", "version": VERSION, "api_version": 1, "instance_id": app.state.instance_id,
+                "stats": await to_thread(collect_stats, app.state.engine)}
 
     @app.exception_handler(TaskNotFound)
     async def missing_task(_request: Request, _exc: TaskNotFound):
@@ -179,6 +203,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse({"detail": "Invalid task definition or schedule"}, status_code=422)
 
     app.include_router(mcp_router)
+    app.include_router(settings_router, prefix="/api/v1/settings")
+    app.include_router(settings_router, prefix="/api/v1/bridge/settings")
     app.router.routes.append(Route("/mcp", MCPTransport(), methods=["POST", "GET", "DELETE"]))
     app.include_router(tasks_router, prefix="/api/v1/tasks")
     app.include_router(tasks_router, prefix="/api/v1/bridge/tasks")
@@ -192,7 +218,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/stats", dependencies=[Depends(panel_actor)])
     @app.get("/api/v1/bridge/stats")
     async def bridge_stats():
-        from .stats import collect_stats
         return await to_thread(collect_stats, app.state.engine)
 
     @app.post("/api/v1/bridge/render/next")
@@ -209,8 +234,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def update_targets(request: Request):
         import time
         inventory = await read_json(request, TargetInventory)
-        app.state.target_inventory = (time.monotonic(), inventory)
-        app.state.render_dispatch.mark_available(inventory.templates_enabled)
+        async with app.state.settings_lock:
+            revision, settings = await to_thread(app.state.settings_store.read)
+            if revision:
+                approved = set(settings.allowed_targets) | {settings.conversation_agent, settings.ai_task_entity}
+                inventory = inventory.model_copy(update={
+                    "default_agent": settings.conversation_agent if inventory.default_agent == settings.conversation_agent else None,
+                    "default_ai_task": settings.ai_task_entity if inventory.default_ai_task == settings.ai_task_entity else None,
+                    "targets": [target for target in inventory.targets if target in approved],
+                    "event_entities": [entity for entity in inventory.event_entities if entity in settings.allowed_event_entities],
+                })
+            app.state.target_inventory = (time.monotonic(), inventory)
+            app.state.render_dispatch.mark_available(inventory.templates_enabled)
         return Response(status_code=204)
 
     @app.post("/api/v1/bridge/dispatch/next")

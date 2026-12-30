@@ -90,7 +90,7 @@ class Handoff(Generic[Job]):
             result = await pending.result
             if not result.ok:
                 messages = {
-                    "template_disabled": "Enable registered Jinja templates in Home Assistant integration options",
+                    "template_disabled": "Verify the Home Assistant integration connection",
                     "template_invalid": "Invalid Jinja template or missing variable",
                     "template_expensive": "Template exceeded the rendering safety check",
                     "template_length": "Template result must contain 1 to 3000 characters",
@@ -119,7 +119,7 @@ class Handoff(Generic[Job]):
 class PromptDispatch(Handoff[DispatchJob]):
     async def execute(self, task: Task, run: Run, template: str | None = None) -> str | None:
         payload = task.definition.payload
-        return await self.submit(DispatchJob(run_id=run.id, prompt=payload.get("prompt"),
+        return await self.submit(DispatchJob(run_id=run.id, prompt=None if template is not None else payload.get("prompt"),
             template=template, variables=payload.get("variables", {}), target=payload.get("target"),
             message=payload.get("message"), use_default_ai_task=payload.get("use_default_ai_task", False),
             event_entity=task.definition.schedule.entity_id if isinstance(task.definition.schedule, StateTrigger) else None,
@@ -139,7 +139,7 @@ class RenderDispatch(Handoff[RenderJob]):
 
     async def render(self, data: RenderInput) -> str:
         if not self.is_available():
-            raise TaskConflict("Enable registered Jinja templates in Home Assistant integration options and verify the connection")
+            raise TaskConflict("Verify the Home Assistant integration connection")
         from uuid import uuid4
         try:
             async with asyncio.timeout(20):

@@ -6,6 +6,8 @@ import { PromptsPage } from "./prompts/PromptsPage";
 import { MemoryPage } from "./memory/MemoryPage";
 import { NewsPage } from "./news/NewsPage";
 import { TasksPage } from "./tasks/TasksPage";
+import { SettingsPage } from "./settings/SettingsPage";
+import { HelpPage } from "./help/HelpPage";
 import "./style.css";
 
 type Health = { status: "ok"; version: string; phase: string };
@@ -45,7 +47,7 @@ function Overview() {
 }
 
 function App() {
-  const [tab, setTab] = useState<"overview" | "tasks" | "mcp" | "prompts" | "memory" | "news">("tasks");
+  const [tab, setTab] = useState<"overview" | "tasks" | "mcp" | "prompts" | "memory" | "news" | "settings" | "help">("tasks");
   return <div className="app-shell">
     <aside className="sidebar">
       <header className="brand"><div className="mark" aria-hidden="true">J</div><div><strong>Jarvis Autonomy</strong><span>Home Assistant</span></div></header>
@@ -56,6 +58,8 @@ function App() {
         <button aria-current={tab === "memory" ? "page" : undefined} onClick={() => setTab("memory")}>Memory</button>
         <button aria-current={tab === "news" ? "page" : undefined} onClick={() => setTab("news")}>News</button>
         <button aria-current={tab === "mcp" ? "page" : undefined} onClick={() => setTab("mcp")}>MCP tools</button>
+        <button aria-current={tab === "settings" ? "page" : undefined} onClick={() => setTab("settings")}>Settings</button>
+        <button aria-current={tab === "help" ? "page" : undefined} onClick={() => setTab("help")}>Help &amp; guides</button>
       </nav>
     </aside>
     <main>{/* Keep the task page mounted to preserve unsaved edits during navigation. */}
@@ -65,6 +69,8 @@ function App() {
       {tab === "memory" && <MemoryPage />}
       {tab === "news" && <NewsPage />}
       {tab === "mcp" && <McpPage />}
+      {tab === "settings" && <SettingsPage />}
+      {tab === "help" && <HelpPage />}
     </main>
   </div>;
 }

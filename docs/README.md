@@ -3,6 +3,7 @@
 - [Architecture](Architecture.md)
 - [Development](Development.md)
 - [Home Assistant integration](Home-Assistant-Integration.md)
+- [Settings and native selects](Settings.md)
 - [Task scheduler](Task-Scheduler.md)
 - [Native task actions](Native-Tasks.md)
 - [Named prompts](Prompts.md)

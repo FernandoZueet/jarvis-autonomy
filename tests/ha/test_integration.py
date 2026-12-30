@@ -20,7 +20,7 @@ from custom_components.jarvis_autonomy.api import (
 from custom_components.jarvis_autonomy.config_flow import JarvisConfigFlow
 
 TOKEN = "x" * 43
-INPUT = {"app_host": "local-jarvis-autonomy", "bridge_token": TOKEN}
+INPUT = {"app_host": "local-jarvis-autonomy", "bridge_token": TOKEN, "task_token": "t"*43}
 
 
 class ConfigFlowTests(IsolatedAsyncioTestCase):
@@ -39,10 +39,10 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
     async def test_form_and_success(self) -> None:
         form = await self.flow.async_step_user()
         self.assertEqual(form["type"], FlowResultType.FORM)
-        with patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
+        with patch("custom_components.jarvis_autonomy.config_flow.async_find_app", return_value=(self.status.instance_id, INPUT)), patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
             "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", return_value=self.status
         ):
-            result = await self.flow.async_step_user(INPUT)
+            result = await self.flow.async_step_user({})
         self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
         self.assertEqual(result["data"], INPUT)
         self.assertEqual(self.flow.context["unique_id"], self.status.instance_id)
@@ -59,19 +59,34 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
             (BridgeVersionError(), "unsupported_version"),
             (BridgeError(), "cannot_connect"),
         ):
-            with patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
+            with patch("custom_components.jarvis_autonomy.config_flow.async_find_app", return_value=(self.status.instance_id, INPUT)), patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
                 "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", side_effect=exc
             ):
-                result = await self.flow.async_step_user(INPUT)
+                result = await self.flow.async_step_user({})
             self.assertEqual(result["type"], FlowResultType.FORM)
             self.assertEqual(result["errors"]["base"], expected)
         await self.test_form_and_success()
 
-    async def test_invalid_input(self) -> None:
-        result = await self.flow.async_step_user({"app_host": "http://example.org", "bridge_token": TOKEN})
-        self.assertEqual(result["errors"]["base"], "invalid_input")
-        result = await self.flow.async_step_user({"app_host": "local-jarvis-autonomy", "bridge_token": "short"})
-        self.assertEqual(result["errors"]["base"], "invalid_input")
+    async def test_discovery_validation(self) -> None:
+        from homeassistant.helpers.service_info.hassio import HassioServiceInfo
+        from custom_components.jarvis_autonomy.discovery import discovery_data
+        config = {"host": INPUT["app_host"], "bridge_token": TOKEN, "task_token": "t"*43,
+                  "instance_id": self.status.instance_id}
+        self.assertEqual(discovery_data("local_jarvis_autonomy", config), (self.status.instance_id, INPUT))
+        for invalid in (dict(config, host="evil.example"), dict(config, task_token=TOKEN)):
+            with self.assertRaises(ValueError):
+                discovery_data("local_jarvis_autonomy", invalid)
+        with patch("custom_components.jarvis_autonomy.config_flow.async_find_app", return_value=None):
+            result = await self.flow.async_step_user({})
+            self.assertEqual(result["errors"]["base"], "app_not_found")
+        self.flow.context = {"source": "hassio"}
+        result = await self.flow.async_step_hassio(HassioServiceInfo(config, "Jarvis", "local_jarvis_autonomy", "test"))
+        self.assertEqual(result["step_id"], "confirm")
+        with patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
+            "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", return_value=self.status
+        ):
+            result = await self.flow.async_step_confirm({})
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
 
     async def test_internal_host_validation(self) -> None:
         self.assertEqual(normalize_host(" AABBCCDD-jarvis-autonomy "), "aabbccdd-jarvis-autonomy")

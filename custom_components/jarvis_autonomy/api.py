@@ -14,6 +14,9 @@ from .const import BRIDGE_API_VERSION, BRIDGE_PORT
 _INTERNAL_HOST = re.compile(r"(?:local|[a-z0-9]{8})-jarvis-autonomy")
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43,128}")
 _MAX_RESPONSE = 4096
+_STAT_COUNTS = ("active_tasks", "failed_tasks", "memory_count", "unread_news", "active_feeds", "prompt_count")
+# Largest Unix timestamp representable by HA's datetime sensor (UTC year 9999).
+_MAX_TIMESTAMP = 253402300799
 
 
 class BridgeError(Exception):
@@ -35,6 +38,27 @@ class BridgeStatus:
     instance_id: str
     version: str
     api_version: int
+    stats: dict[str, int | None] | None = None
+
+
+def _parse_stats(raw: object) -> dict[str, int | None] | None:
+    """Accept only known aggregate fields; legacy apps may omit stats.
+
+    Invalid individual values leave that sensor unavailable, not the entire
+    authenticated connection. A null next execution explicitly means no task.
+    """
+    if not isinstance(raw, dict):
+        return None
+    stats: dict[str, int | None] = {}
+    for key in _STAT_COUNTS:
+        value = raw.get(key)
+        if type(value) is int and value >= 0:
+            stats[key] = value
+    if "next_execution" in raw:
+        value = raw["next_execution"]
+        if value is None or (type(value) is int and 0 <= value <= _MAX_TIMESTAMP):
+            stats["next_execution"] = value
+    return stats
 
 
 def normalize_host(host: str) -> str:
@@ -93,7 +117,7 @@ class BridgeClient:
         version = data.get("version")
         if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", version):
             raise BridgeError("Invalid application version.")
-        return BridgeStatus(instance_id, version, BRIDGE_API_VERSION)
+        return BridgeStatus(instance_id, version, BRIDGE_API_VERSION, _parse_stats(data.get("stats")))
 
 
 class TaskBridgeClient:

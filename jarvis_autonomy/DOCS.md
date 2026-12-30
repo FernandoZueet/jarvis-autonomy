@@ -1,26 +1,33 @@
 # Jarvis Autonomy
 
-Manage schedules, execution history and MCP tools through Ingress. App and
-companion integration 0.7.0 send scheduled text prompts to the configured Home
-Assistant conversation agent or an allowed Assist satellite. The read-only bridge token is separate; set
-the optional task token in app Configuration and integration options, then
-select the default agent and optional allowed destinations and blocking sensor. MCP prompt execution requires additional opt-in.
-See docs/Native-Tasks.md and docs/MCP-Tools.md in the repository. Existing script
-tasks are disabled on upgrade, preserving their history.
+Manage schedules, named prompts, memory, news and MCP tools through Home
+Assistant Ingress. Update both the app and the custom integration to 0.10.0.
 
-Version 0.8.0 adds the Prompts tab, named Jinja templates, live preview,
-revision history and prompt_slug scheduling. Enable template rendering in
-the companion integration options; only trusted users should edit templates.
-Each prompt is private to the app by default. See docs/Prompts.md.
+1. Start the app. It creates distinct private connection credentials and
+   publishes them through authenticated Supervisor discovery.
+2. Confirm Jarvis Autonomy in Home Assistant Settings > Devices & services;
+   existing installations should reload the companion integration after updating.
+3. Open Jarvis **Settings** to choose a default conversation agent, AI Task,
+   optional voice conversation block sensor, additional destinations and
+   event entities. Native selects mirror the three default choices.
+4. Create a task using plain text, inline Jinja, or a saved prompt slug. New
+   tasks start disabled. Only trusted administrators should author templates.
+5. Use **MCP tools** to enable the individual tools and **Settings** to
+   grant MCP prompt execution when desired. Confirm the discovered MCP client
+   and expose its tools to your conversation agent.
 
-Version 0.9.0 adds memory, news, Home Assistant state triggers and AI Task
-generation. Configure the separate task token and approved destinations/event
-entities in the companion integration. The `daily_ai_limit` app option
-defaults to 100 scheduled or manual AI dispatch attempts per rolling 24 hours;
-0 blocks AI dispatch. Record-only tasks, memory and feeds do not consume the
-quota. MCP module/tool switches are off by default for new modules.
+No manual credentials are required. Internal credentials remain private and
+must not be logged or exposed outside the Home Assistant network. Ingress is
+a shared authenticated administrative workspace, not independent role-based access.
 
-Only public direct HTTP(S) RSS/Atom endpoints are supported (no redirects,
-private addresses or credentials). Keep untrusted feed and memory text as data.
-Read docs/Memory.md, docs/News.md, docs/Events-Assist.md and
-docs/Release-Checklist.md before enabling autonomous behavior.
+The daily limit defaults to 100 AI dispatch attempts per rolling 24 hours;
+0 pauses AI dispatch. It is configurable in Settings. Record-only tasks,
+memory, feeds and prompt preview do not consume quota. Imported news text is
+untrusted data; only public direct HTTP(S) RSS/Atom endpoints are supported.
+
+The in-app **Help & guides** page has examples. Read the documentation and
+release checklist in the repository. Back up before upgrading. Existing
+tasks and saved prompts are preserved, but saved default variables are no
+longer used; provide variables at runtime or use Jinja's default filter.
+Automatic discovery and the physical Assist flow still require testing on
+a real Home Assistant OS installation before a production release.

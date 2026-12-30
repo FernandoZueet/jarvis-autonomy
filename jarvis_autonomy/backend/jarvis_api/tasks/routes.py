@@ -23,13 +23,13 @@ def service(request: Request) -> TaskService:
 Service = Annotated[TaskService, Depends(service)]
 
 
-async def read_json(request: Request, cls: type[T]) -> T:
+async def read_json(request: Request, cls: type[T], *, max_body: int = MAX_BODY) -> T:
     """Bound request bytes before parsing and avoid returning raw user input."""
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise HTTPException(415, "Expected application/json")
     body = bytearray()
     async for chunk in request.stream():
-        if len(body) + len(chunk) > MAX_BODY:
+        if len(body) + len(chunk) > max_body:
             raise HTTPException(413, "Request body too large")
         body.extend(chunk)
     try:
@@ -66,7 +66,7 @@ def current_inventory(request: Request) -> TargetInventory:
 
 def check_approved_entity(request: Request, data: TaskInput) -> None:
     if isinstance(data.schedule, StateTrigger) and data.schedule.entity_id not in current_inventory(request).event_entities:
-        raise HTTPException(409, "Approve this event entity in the Home Assistant integration first")
+        raise HTTPException(409, "Approve this event entity in Settings first")
 
 
 

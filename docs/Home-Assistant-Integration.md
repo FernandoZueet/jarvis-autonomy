@@ -1,57 +1,28 @@
 # Home Assistant integration
 
 **Development branch, not released.** This phase targets Home Assistant
-2026.12 or newer. The status bridge remains protocol 1. Update both components to 0.7.0 for scheduled prompts and native actions. The version floor is a target, not a verified support
+2026.12 or newer. The status bridge remains protocol 1. Update both components to 0.10.0. The version floor is a target, not a verified support
 matrix. Home Assistant OS and HACS installation tests are required before
 merging this implementation to main.
 
-## App bridge
+## Connect the app and integration
 
-The optional internal bridge is disabled by default. It provides only one
-read-only endpoint, GET /api/v1/bridge/status, with an explicit Bearer token.
-It does not expose an admin API, run tasks, accept MCP connections, or grant
-access to Home Assistant itself.
+Update both components to 0.10.0. Start the app and confirm its discovery in
+Settings > Devices & services. For manual development installation, copy
+only `custom_components/jarvis_autonomy` to the HA configuration directory,
+restart HA and select Add integration > Jarvis Autonomy.
 
-Generate a high-entropy token on your computer:
+The app generates three distinct persistent credentials and sends the
+bridge credentials only through authenticated Supervisor discovery. No
+manual token or hostname entry is needed. The integration verifies the
+installation identity and internal hostname. Existing entries refresh the
+credentials when reloaded and migrate previous non-secret options once.
+If discovery is delayed, restart the app and reload the integration.
 
-```sh
-python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
-```
-
-In the Jarvis Autonomy app Configuration tab, set bridge_token to this value,
-save the configuration, and restart the app. Keep the token private; do not
-paste it into a GitHub issue, commit, or chat message. A blank option disables
-the bridge. The Supervisor configuration and Home Assistant config entries
-store the token, so protect their backups.
-
-The current adapter uses the Supervisor internal network hostname. For a locally
-installed development app this is local-jarvis-autonomy; for a repository app
-it is usually an eight-character repository ID followed by -jarvis-autonomy.
-Find the actual hostname in the app information page. No host port is published.
-Both components use HTTP on the internal container network in this phase;
-do not publish the internal endpoint through a reverse proxy or outside HA OS.
-
-## Install the development integration manually
-
-On a test Home Assistant instance, copy only
-custom_components/jarvis_autonomy from the development branch into the
-Home Assistant configuration directory under custom_components. Restart
-Home Assistant. In Settings > Devices & services, add Jarvis Autonomy.
-Enter the internal hostname and the same token configured in the app.
-The flow validates the connection and installation identity before saving it.
-Reconfigure or reauthenticate to rotate the token.
-
-The companion integration provides a connectivity binary sensor and
-jarvis_autonomy.get_status. Status is refreshed every 60 seconds, using the
-shared Home Assistant HTTP session. The sensor becomes off when the connection
-fails after setup; configuration failures are handled by the config entry.
-Only one integration configuration is supported. The action uses that loaded
-entry automatically and returns the last observed status, not a fresh network request.
-
-## Native task actions
-
-See [Native Tasks](Native-Tasks.md) for opt-in task management and conversation
-prompt execution with a distinct capability token.
+No host port is published. Do not expose the internal HTTP endpoint or
+credentials. Protect HA and app backups. In Settings, select destinations
+and triggers; see [Settings](Settings.md). Connectivity and aggregate
+statistics refresh every 60 seconds. Native services use the single loaded entry.
 
 ## HACS
 

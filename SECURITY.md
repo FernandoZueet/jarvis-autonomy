@@ -11,7 +11,7 @@ Do not expose it directly to the internet or deploy it as a production service.
   identities and requires a custom mutation header. This is a shared workspace;
   configuring a conversation agent permits authenticated panel users to schedule
   prompts that may trigger its tools. The status token is read-only.
-- Native tasks need a distinct, optional task token and matching installation ID. HA
+- Native tasks use a distinct automatically provisioned credential and matching installation ID. HA
   admin services manage them; dispatch uses only the configured conversation agent or allowed destinations
   via conversation.process or assist_satellite.start_conversation. Satellite
   dispatch checks availability, feature support, idle state and the optional
@@ -21,7 +21,7 @@ Do not expose it directly to the internet or deploy it as a production service.
 - MCP uses a dedicated bearer token, strict Host/Origin checks, bounded stateless
   requests, persisted module and per-tool policy, MCP ownership isolation and
   explicit opt-in to conversation prompts. See docs/MCP-Tools.md.
-- Named Jinja templates require explicit opt-in in the HA integration. Keep
+- Trusted administrator-authored Jinja templates are always enabled. Keep
   authoring restricted to trusted users; MCP cannot write template source.
   Sharing a prompt and enabling the MCP render tool grants access to the
   rendered household data. The render safety check is not a hard sandbox.

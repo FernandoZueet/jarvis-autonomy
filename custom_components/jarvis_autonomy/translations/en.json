@@ -3,41 +3,34 @@
     "step": {
       "user": {
         "title": "Connect to Jarvis Autonomy",
-        "description": "Enter the internal app hostname and bridge token configured in the app.",
-        "data": {
-          "app_host": "App hostname",
-          "bridge_token": "Bridge token"
-        }
+        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
+      },
+      "confirm": {
+        "title": "Connect to Jarvis Autonomy",
+        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
       },
       "reconfigure": {
         "title": "Connect to Jarvis Autonomy",
-        "description": "Enter the internal app hostname and bridge token configured in the app.",
-        "data": {
-          "app_host": "App hostname",
-          "bridge_token": "Bridge token"
-        }
+        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
       },
       "reauth_confirm": {
         "title": "Connect to Jarvis Autonomy",
-        "description": "Enter the internal app hostname and bridge token configured in the app.",
-        "data": {
-          "app_host": "App hostname",
-          "bridge_token": "Bridge token"
-        }
+        "description": "Start the Jarvis Autonomy app. The connection is discovered automatically; no manual credentials are required."
       }
     },
     "error": {
-      "invalid_input": "Enter a valid internal app hostname and URL-safe token.",
       "invalid_auth": "The app rejected the bridge token.",
       "unsupported_version": "The app bridge protocol is incompatible.",
-      "cannot_connect": "Unable to connect to the Jarvis app."
+      "cannot_connect": "Unable to connect to the Jarvis app.",
+      "app_not_found": "Start the app and try again."
     },
     "abort": {
       "already_configured": "This app is already configured.",
       "unique_id_mismatch": "The application identity does not match.",
       "reconfigure_successful": "Connection settings updated.",
       "reauth_successful": "Authentication updated.",
-      "single_instance_allowed": "Only one instance is allowed."
+      "single_instance_allowed": "Only one instance is allowed.",
+      "invalid_discovery": "Invalid app discovery."
     }
   },
   "entity": {
@@ -72,6 +65,12 @@
     "select": {
       "default_ai_task": {
         "name": "Default AI Task"
+      },
+      "default_conversation": {
+        "name": "Default conversation agent"
+      },
+      "block_sensor": {
+        "name": "Voice conversation block sensor"
       }
     }
   },
@@ -233,9 +232,6 @@
         },
         "mcp_enabled": {
           "name": "Share with MCP"
-        },
-        "default_variables": {
-          "name": "Default variables"
         }
       }
     },
@@ -260,9 +256,6 @@
         },
         "mcp_enabled": {
           "name": "Share with MCP"
-        },
-        "default_variables": {
-          "name": "Default variables"
         }
       }
     },
@@ -547,27 +540,6 @@
           "name": "OPML"
         }
       }
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Native tasks",
-        "description": "Select the default agent and allowed task destinations.",
-        "data": {
-          "task_token": "Task token",
-          "conversation_agent": "Conversation agent",
-          "allowed_targets": "Allowed destinations",
-          "block_sensor": "Voice conversation block sensor (on blocks)",
-          "allow_prompt_templates": "Allow registered Jinja templates (trusted users only)",
-          "ai_task_entity": "Default AI Task",
-          "allowed_event_entities": "Allowed event entities"
-        }
-      }
-    },
-    "error": {
-      "invalid_task_options": "Invalid token or conversation agent selection.",
-      "invalid_task_connection": "Unable to authorize the task token."
     }
   }
 }

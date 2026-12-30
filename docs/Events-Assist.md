@@ -7,7 +7,7 @@ forwards only selected live state transitions.
 
 ## Configuration
 
-Open Settings → Devices & services → Jarvis Autonomy → Configure.
+Open Settings in the Jarvis Autonomy app.
 
 - **Allowed event entities:** choose only the HA entities whose state changes
   may be forwarded to the app. No entity is approved by default.
@@ -66,7 +66,7 @@ polling of individual entities is performed.
 
 Events are state-only: entity ID, previous state, new state, and timestamp.
 Attributes are not sent. State values are matched but are not automatically
-inserted into AI prompts. Use a saved Jinja prompt to read the current HA
+inserted into AI prompts. Use inline Jinja or a saved prompt to read the current HA
 state at execution time. This avoids passing untrusted event text to the AI
 as instructions. The event entity must also remain approved when a prompt is
 dispatched. External event buses, arbitrary event types, and historical replay are not implemented.
@@ -84,27 +84,19 @@ default; or select an individual approved AI Task entity. Native calls use
 `use_default_ai_task: true` (cannot be combined with `target`) or the
 specific `target: ai_task.example`.
 
-The Jarvis integration also exposes a **Default AI Task** select entity.
-Changing the select chooses an entity from the explicitly approved
-`ai_task.*` IDs, or `none`. HA restores the previous selection only when it
-is still approved after restart; otherwise the configured default is used.
-Missing or unavailable entities cause a run to fail closed instead of falling
-back to another AI provider.
+The Jarvis integration exposes **Default AI Task**, **Default conversation
+agent** and **Voice conversation block sensor** select entities. Changes
+are persisted in the app and synchronized with the Settings page. Missing
+or unavailable entities fail closed rather than falling back.
 
 ## Native sensors
 
-The integration's diagnostic device exposes the active-task count, next
-execution timestamp, failed-task count, memory count, unread-news count,
-active-feed count, and saved-prompt count. These values are fetched once
-every 60 seconds via the authenticated task bridge. They are unavailable if
-the bridge token is not configured, the application statistics endpoint is
-unavailable, or the latest status request failed. The next execution
-timestamp is unknown while no scheduled occurrence is queued; event-based
-tasks waiting for a transition have no next execution timestamp.
-
-The existing connectivity binary sensor remains separate and reports the
-read-only application bridge health. Each AI Task select option is checked
-against the administrator-approved destinations.
+The diagnostic device exposes active tasks, failed tasks (24h), next
+execution, memory count, unread news, active feeds and saved prompts. These
+read-only aggregates are part of the authenticated status request, refreshed
+every 60 seconds. Zero is a valid count. Next execution is unknown when
+there is no scheduled occurrence; it is not unavailable while connected.
+On connection failure, entities become unavailable until recovery.
 
 ## Limits
 

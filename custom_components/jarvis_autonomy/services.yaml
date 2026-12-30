@@ -159,9 +159,6 @@ create_prompt:
     description:
       selector:
         text: {}
-    default_variables:
-      selector:
-        object: {}
     template:
       required: true
       selector:
@@ -189,9 +186,6 @@ update_prompt:
     description:
       selector:
         text: {}
-    default_variables:
-      selector:
-        object: {}
     template:
       required: true
       selector:

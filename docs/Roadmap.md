@@ -25,7 +25,7 @@ audit and recovery mechanisms have been tested.
    per-feed MCP sharing. Untrusted feed content cannot instruct tools.
 6. **Prompts (accelerated):** named templates, HA Jinja rendering, preview, bounded
    revision history, task prompt_slug integration, native actions and individually
-   gated MCP read/render tools and default variables (implemented). Managed composition by slug
+   gated MCP read/render tools and inline Jinja (implemented). Managed composition by slug
    remains planned.
 7. **Assist and MCP controls (implemented foundation):** approved destination and
    event entities, AI Task select, diagnostic sensors, existing satellite blocking

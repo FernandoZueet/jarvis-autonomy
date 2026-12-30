@@ -12,6 +12,7 @@ class Settings:
     bridge_token: str | None = field(default=None, repr=False)
     task_token: str | None = field(default=None, repr=False)
     mcp_token: str | None = field(default=None, repr=False)
+    automatic_credentials: bool = False
     mcp_allow_prompts: bool = False
     daily_ai_limit: int = 100
     static_dir: Path = Path(__file__).resolve().parents[1] / "static"
@@ -32,6 +33,7 @@ class Settings:
             raise ValueError("Invalid JARVIS_MODE")
         return cls(
             mode=mode,
+            automatic_credentials=mode == "ingress" and bool(os.environ.get("SUPERVISOR_TOKEN")),
             bridge_token=os.environ.get("JARVIS_BRIDGE_TOKEN") or None,
             task_token=os.environ.get("JARVIS_TASK_TOKEN") or None,
             mcp_token=os.environ.get("JARVIS_MCP_TOKEN") or None,

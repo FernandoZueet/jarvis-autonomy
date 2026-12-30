@@ -43,7 +43,6 @@ PROMPT_DEFINITION = {
     vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=120)),
     vol.Optional("description", default=""): vol.All(cv.string, vol.Length(max=500)),
     vol.Required("template"): vol.All(cv.string, vol.Length(min=1, max=8000)),
-    vol.Optional("default_variables"): dict,
     vol.Optional("mcp_enabled", default=False): cv.boolean,
 }
 
@@ -72,7 +71,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             co = coordinator(call)
             client = co.task_client
             if client is None:
-                raise ServiceValidationError("Configure the separate task token in integration options.")
+                raise ServiceValidationError("Reload the Jarvis Autonomy integration and check app discovery.")
             body = None
             if body_fields is not None:
                 body = {key: call.data[key] for key in body_fields if key in call.data}
@@ -118,9 +117,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     prompt_actions = {
         "create_prompt": ("POST", "prompts", SLUG | PROMPT_DEFINITION,
-                          ("slug", "name", "description", "template", "mcp_enabled", "default_variables"), SupportsResponse.OPTIONAL),
+                          ("slug", "name", "description", "template", "mcp_enabled"), SupportsResponse.OPTIONAL),
         "update_prompt": ("PUT", "prompts/{slug}", SLUG | PROMPT_DEFINITION | {vol.Required("revision"): vol.All(int, vol.Range(min=1))},
-                          ("name", "description", "template", "mcp_enabled", "revision", "default_variables"), SupportsResponse.OPTIONAL),
+                          ("name", "description", "template", "mcp_enabled", "revision"), SupportsResponse.OPTIONAL),
         "delete_prompt": ("DELETE", "prompts/{slug}", SLUG, None, SupportsResponse.NONE),
         "get_prompt": ("GET", "prompts/{slug}", SLUG, None, SupportsResponse.ONLY),
         "list_prompts": ("GET", "prompts", {}, None, SupportsResponse.ONLY),

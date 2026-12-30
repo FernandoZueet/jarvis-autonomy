@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Integrated autonomy development — 0.9.0.** This is not a production release or a validated HACS listing.
+**Status: Integrated autonomy development — 0.10.0.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -27,7 +27,7 @@ commit messages and release notes are maintained in English.
 - Ingress-only access boundary by default; loopback-only development mode.
 - Container build definition and app metadata.
 - Automated foundation and bridge tests.
-- Opt-in token-protected status bridge, persistent app identity and companion integration source.
+- Automatically provisioned, token-protected status bridge, persistent app identity and companion integration source.
 - HACS metadata, config flow, connectivity entity, diagnostics and a read-only native action.
 
 - Internal task scheduling domain, durable time triggers, execution history, and
@@ -53,6 +53,8 @@ Version 0.9.0 adds persistent [Memory](docs/Memory.md), [News feeds](docs/News.m
 AI Task selector, and a rolling daily AI dispatch limit. Modules share a single
 SQLite database, a React panel and independently gated MCP tools. Update both
 components together. No arbitrary service dispatch or separate login is exposed. See [Native Tasks](docs/Native-Tasks.md).
+
+Version 0.10.0 adds automatic Supervisor discovery, a dedicated [Settings](docs/Settings.md) page, synchronized native selects, read-only aggregate sensors, inline Jinja tasks and an in-app help guide. Saved prompt default variables are no longer used.
 
 ## Documentation
 

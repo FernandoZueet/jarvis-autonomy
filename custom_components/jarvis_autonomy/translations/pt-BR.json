@@ -3,41 +3,34 @@
     "step": {
       "user": {
         "title": "Conectar ao Jarvis Autonomy",
-        "description": "Informe o hostname interno e o token de conexão configurado no aplicativo.",
-        "data": {
-          "app_host": "Hostname do aplicativo",
-          "bridge_token": "Token de conexão"
-        }
+        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
+      },
+      "confirm": {
+        "title": "Conectar ao Jarvis Autonomy",
+        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
       },
       "reconfigure": {
         "title": "Conectar ao Jarvis Autonomy",
-        "description": "Informe o hostname interno e o token de conexão configurado no aplicativo.",
-        "data": {
-          "app_host": "Hostname do aplicativo",
-          "bridge_token": "Token de conexão"
-        }
+        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
       },
       "reauth_confirm": {
         "title": "Conectar ao Jarvis Autonomy",
-        "description": "Informe o hostname interno e o token de conexão configurado no aplicativo.",
-        "data": {
-          "app_host": "Hostname do aplicativo",
-          "bridge_token": "Token de conexão"
-        }
+        "description": "Inicie o aplicativo Jarvis Autonomy. A conexão será descoberta automaticamente; nenhum token é necessário."
       }
     },
     "error": {
-      "invalid_input": "Informe um hostname interno e token válidos.",
       "invalid_auth": "O aplicativo rejeitou o token.",
       "unsupported_version": "O protocolo de conexão é incompatível.",
-      "cannot_connect": "Não foi possível conectar ao aplicativo Jarvis."
+      "cannot_connect": "Não foi possível conectar ao aplicativo Jarvis.",
+      "app_not_found": "Inicie o aplicativo e tente novamente."
     },
     "abort": {
       "already_configured": "Este aplicativo já está configurado.",
       "unique_id_mismatch": "A identidade do aplicativo não corresponde.",
       "reconfigure_successful": "Configuração atualizada.",
       "reauth_successful": "Autenticação atualizada.",
-      "single_instance_allowed": "Apenas uma instância é permitida."
+      "single_instance_allowed": "Apenas uma instância é permitida.",
+      "invalid_discovery": "Descoberta inválida."
     }
   },
   "entity": {
@@ -72,6 +65,12 @@
     "select": {
       "default_ai_task": {
         "name": "AI Task padrão"
+      },
+      "default_conversation": {
+        "name": "Agente de conversa padrão"
+      },
+      "block_sensor": {
+        "name": "Sensor de bloqueio de conversas"
       }
     }
   },
@@ -233,9 +232,6 @@
         },
         "mcp_enabled": {
           "name": "Compartilhar com MCP"
-        },
-        "default_variables": {
-          "name": "Variáveis padrão"
         }
       }
     },
@@ -260,9 +256,6 @@
         },
         "mcp_enabled": {
           "name": "Compartilhar com MCP"
-        },
-        "default_variables": {
-          "name": "Variáveis padrão"
         }
       }
     },
@@ -547,27 +540,6 @@
           "name": "OPML"
         }
       }
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Tarefas nativas",
-        "description": "Escolha o agente padrão e os destinos permitidos para tarefas.",
-        "data": {
-          "task_token": "Token de tarefas",
-          "conversation_agent": "Agente de conversa",
-          "allowed_targets": "Destinos permitidos",
-          "block_sensor": "Sensor de bloqueio de conversas (ligado bloqueia)",
-          "allow_prompt_templates": "Permitir templates Jinja cadastrados (somente usuários confiáveis)",
-          "ai_task_entity": "AI Task padrão",
-          "allowed_event_entities": "Entidades permitidas para gatilhos"
-        }
-      }
-    },
-    "error": {
-      "invalid_task_options": "Token ou agente de conversa inválido.",
-      "invalid_task_connection": "Não foi possível autorizar o token de tarefas."
     }
   }
 }

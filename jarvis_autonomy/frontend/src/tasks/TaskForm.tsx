@@ -112,16 +112,16 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
           <optgroup label="Process with conversation agent">{inventory.targets.filter(id => id.startsWith("conversation.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
           <optgroup label="Generate data with AI Task">{inventory.targets.filter(id => id.startsWith("ai_task.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
           <optgroup label="Start voice conversation">{inventory.targets.filter(id => id.startsWith("assist_satellite.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
-        </select><small>{inventoryError || !inventory.targets.length ? "Configure allowed destinations in the Home Assistant integration." : "Satellites use their own Assist pipeline."}</small></label>
+        </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Satellites use their own Assist pipeline."}</small></label>
         {isSatellite && <label className="field">Opening message<textarea required rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Would you like to hear the news?" /><small>This is spoken before listening for your answer.</small></label>}
-        <label className="field">Prompt source<select value={promptSource} onChange={e => setPromptSource(e.target.value)}><option value="text">Free text</option><option value="saved">Saved prompt (Jinja)</option></select></label>
+        <label className="field">Prompt source<select value={promptSource} onChange={e => setPromptSource(e.target.value)}><option value="text">Text or Jinja</option><option value="saved">Saved prompt (Jinja)</option></select></label>
         {promptSource === "saved" ? <>
           <label className="field">Saved prompt<select required value={promptSlug} onChange={e => setPromptSlug(e.target.value)}>
             <option value="">Select a prompt</option>{promptSlug && !savedPrompts.some(item => item.slug === promptSlug) && <option value={promptSlug}>{promptSlug}</option>}
             {savedPrompts.map(item => <option key={item.slug} value={item.slug}>{item.name} · {item.slug}</option>)}
           </select><small>The latest revision is rendered when this task runs.</small></label>
           <label className="field">Variables (JSON)<textarea className="template-editor" rows={3} value={variables} onChange={e => setVariables(e.target.value)}/></label>
-        </> : <label className="field">{isSatellite ? "AI context / prompt" : "AI prompt"}<textarea rows={5} maxLength={3000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>{isSatellite ? "Context passed to the satellite conversation agent." : "Leave empty only for a history-only test."}</small></label>}
+        </> : <label className="field">{isSatellite ? "AI context / prompt" : "AI prompt"}<textarea rows={5} maxLength={3000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>{isSatellite ? "Text or Jinja context passed to the satellite conversation agent." : "Plain text or Jinja; templates render in Home Assistant at execution. Leave empty for a history-only test."}</small></label>}
         <label className="field">Schedule<select value={kind} onChange={e => setKind(e.target.value as Schedule["kind"])}>
           <option value="interval">Recurring interval</option><option value="once">One time</option><option value="cron">Cron expression</option><option value="state">Home Assistant state change</option>
         </select></label>
@@ -139,7 +139,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
             <option value="">Select an approved entity</option>
             {eventEntity && !(inventory.event_entities ?? []).includes(eventEntity) && <option value={eventEntity}>{eventEntity} (not approved)</option>}
             {(inventory.event_entities ?? []).map(id => <option value={id} key={id}>{id}</option>)}
-          </select><small>Approve event entities in the Home Assistant integration options.</small></label>
+          </select><small>Approve event entities in Jarvis Settings.</small></label>
           <label className="field">Transition type<select value={eventFilter} onChange={e => setEventFilter(e.target.value)}>
             <option value="exact">Exact state</option><option value="numeric">Numeric threshold or range</option>
           </select></label>

@@ -256,6 +256,8 @@ class ToolRegistry:
     async def create(self, data):
         self._check_event(data.event_entity_id)
         self._check_prompt(data.prompt)
+        if data.prompt and any(marker in data.prompt for marker in ("{{", "{%", "{#")):
+            raise TaskConflict("Use a shared saved prompt for Jinja rendering")
         await self._check_saved(data.prompt_slug)
         return (await self.service.create(data.task_input(), self.actor)).model_dump(mode="json")
 
@@ -263,6 +265,8 @@ class ToolRegistry:
         await self._owned(data)
         self._check_event(data.event_entity_id)
         self._check_prompt(data.prompt)
+        if data.prompt and any(marker in data.prompt for marker in ("{{", "{%", "{#")):
+            raise TaskConflict("Use a shared saved prompt for Jinja rendering")
         await self._check_saved(data.prompt_slug)
         definition = data.task_input()
         return (await self.service.edit(str(data.task_id), definition, self.actor)).model_dump(mode="json")

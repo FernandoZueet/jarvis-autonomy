@@ -7,8 +7,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
 
 from .api import BridgeClient, TaskBridgeClient
-from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_ALLOW_TEMPLATES, CONF_AI_TASK_ENTITY, CONF_ALLOWED_EVENT_ENTITIES, DOMAIN
-from .dispatch import PromptWorker, valid_agent
+from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_AI_TASK_ENTITY, CONF_ALLOWED_EVENT_ENTITIES, DOMAIN
+from .dispatch import PromptWorker
+from .discovery import async_find_app
 from .events import EventForwarder
 from .coordinator import JarvisConfigEntry, JarvisCoordinator
 from .services import async_setup_services
@@ -28,24 +29,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
     entries = [item for item in hass.config_entries.async_entries(DOMAIN) if item.disabled_by is None]
     if entries and entries[0].entry_id != entry.entry_id:
         return False
+    # Existing 0.9 entries receive current credentials automatically on reload;
+    # keep the original options until their non-secret settings have been migrated.
+    found = await async_find_app(hass, identity=entry.unique_id)
+    if found and found[1] != dict(entry.data):
+        hass.config_entries.async_update_entry(entry, data=found[1])
     client = BridgeClient(
         async_get_clientsession(hass),
         entry.data[CONF_APP_HOST],
         entry.data[CONF_BRIDGE_TOKEN],
     )
     coordinator = JarvisCoordinator(hass, entry, client)
-    token = entry.options.get(CONF_TASK_TOKEN)
+    token = entry.data.get(CONF_TASK_TOKEN) or entry.options.get(CONF_TASK_TOKEN)
     if token:
         coordinator.task_client = TaskBridgeClient(async_get_clientsession(hass),
             entry.data[CONF_APP_HOST], token, entry.unique_id)
         agent = entry.options.get(CONF_CONVERSATION_AGENT)
-        if valid_agent(agent):
-            coordinator.conversation_agent = agent
         worker = PromptWorker(hass, coordinator.task_client, agent, entry.options.get(CONF_ALLOWED_TARGETS, []),
                               entry.options.get(CONF_BLOCK_SENSOR),
-                              entry.options.get(CONF_ALLOW_TEMPLATES, False),
+                              True,
                               entry.options.get(CONF_AI_TASK_ENTITY),
-                              entry.options.get(CONF_ALLOWED_EVENT_ENTITIES, []))
+                              entry.options.get(CONF_ALLOWED_EVENT_ENTITIES, []), managed_settings=True)
         coordinator.prompt_worker = worker
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
@@ -53,12 +57,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
     if coordinator.prompt_worker is not None:
         worker = coordinator.prompt_worker
         entry.async_create_background_task(hass, worker.async_run(), "Jarvis prompt dispatch")
-        if worker.allow_templates:
-            entry.async_create_background_task(hass, worker.async_render_loop(), "Jarvis template renderer")
-        if worker.event_entities:
-            forwarder = EventForwarder(worker)
-            entry.async_on_unload(forwarder.async_start())
-            entry.async_create_background_task(hass, forwarder.async_run(), "Jarvis event forwarding")
+        entry.async_create_background_task(hass, worker.async_render_loop(), "Jarvis template renderer")
+        forwarder = EventForwarder(worker)
+        entry.async_on_unload(forwarder.async_start())
+        entry.async_create_background_task(hass, forwarder.async_run(), "Jarvis event forwarding")
     return True
 
 
