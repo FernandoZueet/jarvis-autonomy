@@ -55,7 +55,7 @@ export function SettingsPage() {
     }catch(e){setError(errorMessage(e));}finally{setBusy(false);}
   }
   const domain=(prefix:string)=>catalog.entities.filter(e=>e.entity_id.startsWith(prefix+"."));
-  const targets=catalog.entities.filter(e=>/^(conversation|ai_task|assist_satellite)\./.test(e.entity_id));
+  const targets=catalog.entities.filter(e=>/^(conversation|assist_satellite)\./.test(e.entity_id));
   return <>
     <div className="page-heading"><div><h1>Settings</h1><p className="muted">Choose how Jarvis uses your Home Assistant.</p></div><button disabled={busy} onClick={()=>{if(!changed&&!policyChanged||window.confirm("Discard unsaved changes?"))void load();}}>Refresh</button></div>
     {error&&<p className="error-banner" role="alert">{error}</p>}{notice&&<p className="notice" role="status">{notice}</p>}
@@ -64,16 +64,16 @@ export function SettingsPage() {
       <fieldset disabled={busy||!catalog.connected||!data.configured}>
         <div className="form-grid">
           <EntitySelect label="Default conversation agent" detail="Processes scheduled instructions when no specific destination is selected." value={data.conversation_agent} options={domain("conversation")} onChange={v=>setData({...data,conversation_agent:v})}/>
-          <EntitySelect label="Default AI Task" detail="Generates data instead of starting a conversation." value={data.ai_task_entity} options={domain("ai_task")} onChange={v=>setData({...data,ai_task_entity:v})}/>
+          <EntitySelect label="Default AI Task" detail="Used by Improve with AI in the Tasks and Prompts editors." value={data.ai_task_entity} options={domain("ai_task")} onChange={v=>setData({...data,ai_task_entity:v})}/>
         </div>
         <EntitySelect label="Voice conversation block sensor" detail="When on, unknown or unavailable, scheduled satellite conversations are blocked. No sensor means no block." value={data.block_sensor} options={domain("binary_sensor")} onChange={v=>setData({...data,block_sensor:v})}/>
-        <div className="settings-rule"><EntityPicker label="Additional allowed destinations" selected={data.allowed_targets} options={targets} onChange={v=>setData({...data,allowed_targets:v})}/><p className="muted settings-note">These are the extra agents, AI Tasks and voice satellites that can receive scheduled instructions. Defaults are automatically allowed.</p></div>
+        <div className="settings-rule"><EntityPicker label="Additional allowed destinations" selected={data.allowed_targets} options={targets} onChange={v=>setData({...data,allowed_targets:v})}/><p className="muted settings-note">These are the extra agents and voice satellites that can receive scheduled instructions. The default conversation agent is automatically allowed.</p></div>
         <div className="actions"><button disabled={!changed} onClick={()=>setData(saved)}>Discard</button><button className="primary" disabled={!changed} onClick={()=>void saveSettings()}>Save destinations</button></div>
       </fieldset></section>}
     {policy&&<section className="panel settings-section"><h2>Autonomy & safety</h2><fieldset disabled={busy}>
       <div className="setting-item"><div><strong>Jinja rendering</strong><p className="muted">Available for administrator-authored task text and saved prompts.</p></div><span className="settings-dot online">Always on</span></div>
       <label className="setting-item"><div><strong>Allow MCP prompt execution</strong><p className="muted">Allows the AI to render explicitly shared prompts and dispatch scheduled instructions. Individual tool switches still apply.</p></div><input type="checkbox" className="setting-checkbox" checked={policy.mcp_allow_prompts} onChange={e=>setPolicy({...policy,mcp_allow_prompts:e.target.checked})}/></label>
-      <label className="field">AI runs per rolling 24 hours<input type="number" min={0} max={1000} step={1} value={policy.daily_ai_limit} onChange={e=>setPolicy({...policy,daily_ai_limit:e.target.valueAsNumber})}/><small>0 pauses AI dispatch. This limit does not stop feed collection or prompt previews.</small></label>
+      <label className="field">Scheduled AI runs per rolling 24 hours<input type="number" min={0} max={1000} step={1} value={policy.daily_ai_limit} onChange={e=>setPolicy({...policy,daily_ai_limit:e.target.valueAsNumber})}/><small>0 pauses scheduled AI dispatch. Manual editor improvements, feed collection and prompt previews are independent.</small></label>
       <div className="actions"><button disabled={!policyChanged} onClick={()=>setPolicy(savedPolicy)}>Discard</button><button className="primary" disabled={!policyChanged||!Number.isInteger(policy.daily_ai_limit)||policy.daily_ai_limit<0||policy.daily_ai_limit>1000} onClick={()=>void savePolicy()}>Save policy</button></div>
     </fieldset></section>}
   </>;

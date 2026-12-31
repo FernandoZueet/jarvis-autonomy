@@ -8,7 +8,7 @@ from pydantic import Field
 from ..panel import PanelActor
 from ..prompts.models import MAX_TEMPLATE, Slug, Variables
 from .dispatch import PROMPT_HANDLER, PROMPT_MAX_LENGTH, TargetFields
-from .models import Model, Run, Schedule, Task, TaskDefinition
+from .models import Model, Run, Schedule, Task, TaskDefinition, retired_ai_task, RETIRED_AI_TASK_ERROR
 from .scheduler import TaskScheduler
 from .store import TaskConflict, TaskStore
 
@@ -35,15 +35,13 @@ class TaskInput(TargetFields, Variables):
         if self.variables and not (self.prompt_slug or jinja):
             raise TaskConflict("Variables require a Jinja template")
         active = bool(prompt or self.prompt_slug)
-        if not active and (self.target or self.message or self.use_default_ai_task):
+        if not active and (self.target or self.message):
             raise TaskConflict("A destination requires a prompt")
         payload = {"prompt": prompt} if prompt else {}
         if self.prompt_slug:
             payload.update(prompt_slug=self.prompt_slug, variables=self.variables)
         elif jinja and self.variables:
             payload["variables"] = self.variables
-        if self.use_default_ai_task:
-            payload["use_default_ai_task"] = True
         if self.target:
             payload["target"] = self.target
         if self.message:
@@ -95,6 +93,8 @@ class TaskService:
 
     async def enable(self, task_id: str, data: SetEnabled, actor: PanelActor) -> Task:
         existing = await self._authorized_task(task_id, actor)
+        if data.enabled and retired_ai_task(existing.definition.payload):
+            raise TaskConflict(RETIRED_AI_TASK_ERROR)
         if data.enabled and existing.definition.handler == "ha.script":
             raise TaskConflict("Legacy script tasks must be converted to prompts")
         task = await to_thread(self.store.set_enabled, task_id, data.enabled, self.scheduler.now(),
@@ -114,6 +114,8 @@ class TaskService:
         existing = await self._authorized_task(task_id, actor)
         if existing.definition.handler == "ha.script":
             raise TaskConflict("Legacy script tasks must be converted to prompts")
+        if retired_ai_task(existing.definition.payload):
+            raise TaskConflict(RETIRED_AI_TASK_ERROR)
         result = await self.scheduler.run_one(task_id, actor_id=actor.id, wait=False)
         if result is None:
             raise TaskConflict("No run was claimed")

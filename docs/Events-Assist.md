@@ -15,9 +15,9 @@ Open Settings in the Jarvis Autonomy app.
   there is no separate Jarvis event allowlist. The task editor and
   event tools list only those entities. HA default exposure policies apply.
 - **Default AI Task entity:** choose an optional approved `ai_task.*` entity
-  for text generation.
+  for manual editor text improvements.
 - **Allowed targets:** approve specific conversation agents, Assist satellites
-  or AI Task entities for individual tasks.
+  for individual tasks.
 - **Block sensor:** existing Assist safety setting. A proactive satellite
   conversation is allowed only when the configured binary sensor is off.
   Unknown or unavailable sensor states block the conversation.
@@ -77,18 +77,19 @@ state at execution time. This avoids passing untrusted event text to the AI
 as instructions. The event entity must also remain exposed to Assist when a prompt is
 dispatched. External event buses, arbitrary event types, and historical replay are not implemented.
 
-## AI Task generation
+## AI-assisted editing
 
-An AI Task destination uses Home Assistant's
+AI Task is no longer a scheduled destination. Home Assistant's
 [`ai_task.generate_data`](https://www.home-assistant.io/actions/ai_task.generate_data/)
-action with the rendered prompt as instructions. The plain-text response is
-stored in the task run history. It does not invoke a conversation agent,
-start a voice conversation, send attachments, or run arbitrary HA actions.
+action is used only by **Improve with AI** in the Tasks and Prompts editors.
+It receives raw text and optional guidance, and returns a suggestion for
+manual review. No Jinja evaluation, autonomous action, or conversation occurs.
+See [Prompts](Prompts.md#improve-with-ai).
 
-Choose **Default AI Task** in the task editor to use the current approved
-default; or select an individual approved AI Task entity. Native calls use
-`use_default_ai_task: true` (cannot be combined with `target`) or the
-specific `target: ai_task.example`.
+Older tasks using an AI Task destination are disabled on upgrade, with their
+definitions and execution history retained. Edit and explicitly choose a
+conversation agent or Assist satellite before re-enabling. No automatic
+destination substitution takes place.
 
 The Jarvis integration exposes **Default AI Task**, **Default conversation
 agent** and **Voice conversation block sensor** select entities. Changes
@@ -108,7 +109,7 @@ On connection failure, entities become unavailable until recovery.
 
 The existing single dispatch worker prevents concurrent scheduled AI
 execution. State schedules have per-task cooldowns, not a provider-specific
-budget or rate limiter. Additional conditions and structured AI Task responses can be added later. Always review prompt and
+budget or rate limiter. Additional schedule conditions can be added later. Always review prompt and
 agent/tool permissions before enabling autonomous execution.
 
 Validation includes real SQLite event queue tests, authenticated route

@@ -101,7 +101,7 @@
     },
     "select": {
       "default_ai_task": {
-        "name": "Default AI Task"
+        "name": "AI Task for text improvement"
       },
       "default_conversation": {
         "name": "Default conversation agent"
@@ -143,9 +143,6 @@
         },
         "variables": {
           "name": "Variables"
-        },
-        "use_default_ai_task": {
-          "name": "Use default AI Task"
         }
       }
     },
@@ -179,9 +176,6 @@
         },
         "variables": {
           "name": "Variables"
-        },
-        "use_default_ai_task": {
-          "name": "Use default AI Task"
         }
       }
     },

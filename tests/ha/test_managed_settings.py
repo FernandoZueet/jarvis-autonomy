@@ -39,7 +39,7 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
         self.addCleanup(mocked.stop)
         self.client = AsyncMock()
         self.worker = PromptWorker(
-            self.hass, self.client, "conversation.legacy", ["assist_satellite.legacy"],
+            self.hass, self.client, "conversation.legacy", ["assist_satellite.legacy", "ai_task.old"],
             "binary_sensor.block", True, "ai_task.legacy", ["binary_sensor.legacy"],
             managed_settings=True,
         )
@@ -68,15 +68,16 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
 
     async def test_update_select_immediately_persists_and_republishes(self):
         self.hass.states.async_set("ai_task.living", "unknown")
-        self.client.async_request.side_effect = [settings(), {"entity_ids": []}, None, settings(revision=2, ai_task_entity="ai_task.living"), None]
+        self.client.async_request.side_effect = [settings(allowed_targets=["assist_satellite.kitchen", "ai_task.old"]), {"entity_ids": []}, None, settings(revision=2, ai_task_entity="ai_task.living"), None]
         await self.worker.async_sync_settings()
+        self.assertNotIn("ai_task.old", self.worker.allowed)
         select = JarvisDefaultAITask(SimpleNamespace(data=SimpleNamespace(instance_id="jarvis")), self.worker)
         self.assertEqual(select.options, ["none", "ai_task.living"])
         await select.async_select_option("ai_task.living")
         self.assertIn(call("PATCH", "settings", {"ai_task_entity": "ai_task.living", "revision": 1}),
                       self.client.async_request.await_args_list)
         self.assertEqual(select.current_option, "ai_task.living")
-        self.assertIn("ai_task.living", self.worker.allowed)
+        self.assertNotIn("ai_task.living", self.worker.allowed)
 
     async def test_dynamic_event_subscription(self):
         forwarder = EventForwarder(self.worker)

@@ -15,9 +15,6 @@ create_task:
           options:
             - skip
             - run_once
-    use_default_ai_task:
-      selector:
-        boolean: {}
     prompt_slug:
       selector:
         text: {}
@@ -58,9 +55,6 @@ update_task:
           options:
             - skip
             - run_once
-    use_default_ai_task:
-      selector:
-        boolean: {}
     prompt_slug:
       selector:
         text: {}

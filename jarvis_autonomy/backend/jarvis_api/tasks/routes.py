@@ -54,8 +54,9 @@ async def create_task(request: Request, actor: Actor, svc: Service) -> Task:
 
 
 @router.get("/targets")
-async def list_targets(request: Request, _actor: Actor) -> TargetInventory:
-    return current_inventory(request)
+async def list_targets(request: Request, _actor: Actor):
+    # AI Task inventory is private to the explicit prompt-improvement bridge.
+    return current_inventory(request).model_dump(exclude={"default_ai_task"})
 
 
 def current_inventory(request: Request) -> TargetInventory:

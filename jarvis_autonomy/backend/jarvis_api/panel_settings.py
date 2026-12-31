@@ -5,7 +5,7 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, field_validator
 from sqlalchemy import text
 
 from .panel import PanelActor, panel_actor, task_actor
@@ -23,6 +23,15 @@ class OperationalSettings(Model):
     ai_task_entity: str | None = Field(default=None, pattern=r"^ai_task\.[a-z0-9_]{1,100}$")
     block_sensor: str | None = Field(default=None, pattern=r"^binary_sensor\.[a-z0-9_]{1,100}$")
     allowed_targets: list[Target] = Field(default_factory=list, max_length=100)
+
+    @field_validator("allowed_targets", mode="before")
+    @classmethod
+    def migrate_legacy_targets(cls, value):
+        # Accept old saved settings and native initialization without granting
+        # retired destinations. SettingsPatch remains strict for new writes.
+        if isinstance(value, list):
+            return [item for item in value if not (isinstance(item, str) and item.startswith("ai_task."))]
+        return value
 
 
 class SettingsPatch(Model):

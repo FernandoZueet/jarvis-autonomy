@@ -132,6 +132,15 @@ class StateTrigger(Model):
 Schedule = Annotated[Once | Interval | Cron | StateTrigger, Field(discriminator="kind")]
 
 
+RETIRED_AI_TASK_ERROR = "AI Task is no longer a scheduled destination; edit this task to choose a conversation agent or Assist satellite"
+
+
+def retired_ai_task(payload: dict) -> bool:
+    """Recognize old definitions without transforming the stored action."""
+    target = payload.get("target")
+    return bool(payload.get("use_default_ai_task")) or (isinstance(target, str) and target.startswith("ai_task."))
+
+
 class TaskDefinition(Model):
     name: str = Field(min_length=1, max_length=120)
     schedule: Schedule

@@ -58,6 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
         worker = coordinator.prompt_worker
         entry.async_create_background_task(hass, worker.async_run(), "Jarvis prompt dispatch")
         entry.async_create_background_task(hass, worker.async_render_loop(), "Jarvis template renderer")
+        entry.async_create_background_task(hass, worker.async_improve_loop(), "Jarvis draft improver")
         forwarder = EventForwarder(worker)
         entry.async_on_unload(forwarder.async_start())
         entry.async_create_background_task(hass, forwarder.async_run(), "Jarvis event forwarding")

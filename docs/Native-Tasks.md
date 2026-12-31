@@ -8,11 +8,11 @@ One Jarvis integration configuration is supported per Home Assistant instance.
 
 1. Back up and update both components to 0.10.0.
 2. Start the app and confirm automatic integration discovery; reload an existing entry.
-3. Open Jarvis Settings. Select the default conversation agent, AI Task and
+3. Open Jarvis Settings. Select the default conversation agent and
    optional additional destinations and binary conversation block sensor.
 4. Use a trusted agent; its own permissions determine the effects of a prompt.
 
-No manual credentials are required. Pause all AI dispatch with the daily
+No manual credentials are required. Pause scheduled-task AI dispatch with the daily
 limit set to zero; disable individual tasks to stop their schedules.
 
 ## Actions
@@ -66,7 +66,7 @@ responded. An idle satellite supporting START_CONVERSATION is required.
 The optional global binary sensor blocks proactive satellite starts unless
 its state is off. The worker checks the allowed destination list and sensor
 at execution time, independently of the panel. No arbitrary service names
-are accepted. AI Task entities generate data without starting a conversation.
+are accepted. AI Task entities are reserved for manual editor improvements and cannot receive scheduled tasks. Older AI Task schedules are disabled and must be edited before re-enabling.
 
 Example:
 

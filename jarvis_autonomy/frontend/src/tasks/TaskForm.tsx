@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { PromptTemplateField } from "../editor/PromptTemplateField";
-import type { Schedule, Task, TaskInput, TargetInventory } from "./types";
+import { hasRetiredAiTarget, type Schedule, type Task, type TaskInput, type TargetInventory } from "./types";
 import { api } from "../api";
 import type { Prompt } from "../prompts/types";
 
@@ -17,7 +17,8 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
   const schedule = initial?.schedule;
   const [inventory, setInventory] = useState<TargetInventory>({default_agent: null, targets: []});
   const [inventoryError, setInventoryError] = useState(false);
-  const [target, setTarget] = useState(initial?.payload.use_default_ai_task ? "__default_ai_task__" : initial?.payload.target ?? "");
+  const retiredAiTarget = !!task && hasRetiredAiTarget(task);
+  const [target, setTarget] = useState(retiredAiTarget ? "__retired_ai_task__" : initial?.payload.target ?? "");
   const [message, setMessage] = useState(initial?.payload.message ?? "");
   const isSatellite = target.startsWith("assist_satellite.");
   useEffect(() => {
@@ -88,6 +89,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
       next = { kind, expression: expression.trim(), timezone: timezone.trim() };
     }
     if (legacyStatus !== "ready") return;
+    if (target === "__retired_ai_task__") { setFormError("Choose a new destination for this retired AI Task."); return; }
     if (target && !prompt.trim()) { setFormError("A destination requires a prompt."); return; }
     if (isSatellite && !message.trim()) { setFormError("Enter an opening message."); return; }
     const jinja = ["{{", "{%", "{#"].some(marker => prompt.includes(marker));
@@ -95,7 +97,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     const source: Partial<TaskInput> = prompt.trim() ? {prompt: prompt.trim(),
       ...(jinja && initial?.payload.variables ? {variables: initial.payload.variables} : {})} : {};
     onSave({ name: name.trim(), schedule: next, misfire: kind === "state" ? "skip" : misfire, ...source,
-      ...(target === "__default_ai_task__" ? {use_default_ai_task: true} : target ? {target} : {}), ...(isSatellite ? {message: message.trim()} : {}) });
+      ...(target ? {target} : {}), ...(isSatellite ? {message: message.trim()} : {}) });
   }
 
   return <section className="panel form-panel" aria-labelledby="form-title">
@@ -105,12 +107,12 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
         <label className="field">Name<input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Morning check" /></label>
         <label className="field">Destination<select value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">Default conversation agent{inventory.default_agent ? " · " + inventory.default_agent : ""}</option>
-          <option value="__default_ai_task__">Default AI Task{inventory.default_ai_task ? " · " + inventory.default_ai_task : " (not configured)"}</option>
-          {target && target !== "__default_ai_task__" && !inventory.targets.includes(target) && <option value={target}>{target} (not currently available)</option>}
+          {target === "__retired_ai_task__" && <option value="__retired_ai_task__" disabled>Choose a new destination (retired AI Task)</option>}
+          {target && target !== "__retired_ai_task__" && !inventory.targets.includes(target) && <option value={target}>{target} (not currently available)</option>}
           <optgroup label="Process with conversation agent">{inventory.targets.filter(id => id.startsWith("conversation.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
-          <optgroup label="Generate data with AI Task">{inventory.targets.filter(id => id.startsWith("ai_task.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
           <optgroup label="Start voice conversation">{inventory.targets.filter(id => id.startsWith("assist_satellite.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
         </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Satellites use their own Assist pipeline."}</small></label>
+        {retiredAiTarget && <p className="muted">AI Task is now reserved for improving editor text. This retired task must be saved with a new destination before enabling it again.</p>}
         {isSatellite && <label className="field">Opening message<textarea required rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Would you like to hear the news?" /><small>This is spoken before listening for your answer.</small></label>}
         <PromptTemplateField task label={isSatellite ? "AI context / prompt" : "AI prompt"} value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." />
         {legacyStatus === "loading" && <p className="muted" role="status">Loading the previous saved prompt…</p>}

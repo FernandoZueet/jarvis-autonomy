@@ -102,7 +102,7 @@ def test_destination_inventory_and_satellite_validation(tmp_path):
         panel = {"X-Remote-User-Id": "user-a", "X-Jarvis-Panel": "1"}
         inventory = {"default_agent": "conversation.default", "targets": ["assist_satellite.office"], "templates_enabled": False, "default_ai_task": None, "event_entities": []}
         assert client.put("/api/v1/bridge/dispatch/targets", json=inventory, headers=headers).status_code == 204
-        assert client.get("/api/v1/tasks/targets", headers=panel).json() == inventory
+        assert client.get("/api/v1/tasks/targets", headers=panel).json() == {key: value for key, value in inventory.items() if key != "default_ai_task"}
         assert client.post(BASE, json={**BODY, "target": "assist_satellite.office"}, headers=headers).status_code == 422
         task = client.post(BASE, json={**BODY, "target": "assist_satellite.office", "message": "Hello"}, headers=headers)
         assert task.status_code == 201

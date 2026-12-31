@@ -22,6 +22,7 @@ from .tasks.service import TaskService, TEST_HANDLER, record_execution
 from .tasks.store import TaskConflict, TaskNotFound, TaskStore
 from .prompts.store import PromptStore
 from .prompts.routes import router as prompts_router
+from .prompts.improve import ImproveDispatch, ImproveResult, MAX_BODY as IMPROVE_MAX_BODY, router as improve_router
 from .memory.store import MemoryStore
 from .memory.routes import router as memory_router
 from .news.store import NewsStore
@@ -36,9 +37,9 @@ from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
 from .mcp_tools.discovery import publish_discovery, publish_native_discovery, supervisor_available
 
-VERSION = "0.12.2"
+VERSION = "0.13.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
-NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/prompt-entities", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
+NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/prompt-entities", "/api/v1/bridge/render", "/api/v1/bridge/improve", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings.from_env()
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             _app.state.news = news
             renderer = RenderDispatch(config.task_token is not None)
             _app.state.render_dispatch = renderer
+            _app.state.improve_dispatch = ImproveDispatch(config.task_token is not None)
             _app.state.target_inventory = (0.0, TargetInventory())
             def resolve_mcp():
                 with engine.connect() as conn:
@@ -222,6 +224,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tasks_router, prefix="/api/v1/tasks")
     app.include_router(tasks_router, prefix="/api/v1/bridge/tasks")
 
+    app.include_router(improve_router, prefix="/api/v1/prompts")
     app.include_router(prompts_router, prefix="/api/v1/prompts")
     app.include_router(prompts_router, prefix="/api/v1/bridge/prompts")
     for module_router, module in ((memory_router, "memory"), (news_router, "news")):
@@ -247,6 +250,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.render_dispatch.finish(run_id, await read_json(request, DispatchResult))
         return Response(status_code=204)
 
+    @app.post("/api/v1/bridge/improve/next")
+    async def next_improve():
+        job = app.state.improve_dispatch.take()
+        return job if job is not None else Response(status_code=204)
+
+    @app.post("/api/v1/bridge/improve/{run_id}/result", status_code=204)
+    async def finish_improve(run_id: str, request: Request):
+        app.state.improve_dispatch.finish(run_id, await read_json(request, ImproveResult, max_body=IMPROVE_MAX_BODY))
+        return Response(status_code=204)
+
     @app.put("/api/v1/bridge/dispatch/targets", status_code=204)
     async def update_targets(request: Request):
         import time
@@ -254,7 +267,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with app.state.settings_lock:
             revision, settings = await to_thread(app.state.settings_store.read)
             if revision:
-                approved = set(settings.allowed_targets) | {settings.conversation_agent, settings.ai_task_entity}
+                approved = set(settings.allowed_targets) | {settings.conversation_agent}
                 inventory = inventory.model_copy(update={
                     "default_agent": settings.conversation_agent if inventory.default_agent == settings.conversation_agent else None,
                     "default_ai_task": settings.ai_task_entity if inventory.default_ai_task == settings.ai_task_entity else None,

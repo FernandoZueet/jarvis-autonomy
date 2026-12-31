@@ -7,11 +7,11 @@ states or attributes. Refresh the page if the integration was just started.
 | Setting | Behavior |
 | --- | --- |
 | Default conversation agent | Processes instructions when a task does not specify another destination. |
-| Default AI Task | Generates text when a task selects Default AI Task. |
+| Default AI Task | Used only for manual Improve with AI requests in the Tasks and Prompts editors. |
 | Voice conversation block sensor | Prevents proactive Assist satellite starts unless the selected binary sensor is off. |
-| Additional allowed destinations | Optional agents, AI Tasks and satellites available to individual tasks. The defaults are automatically permitted. |
+| Additional allowed destinations | Optional agents and satellites available to individual tasks. The default conversation agent is automatically permitted. |
 | Allow MCP prompt execution | Enables shared-prompt rendering and MCP-owned AI task dispatch, subject to individual tool and sharing switches. |
-| Daily AI limit | Maximum dispatch attempts in a rolling 24-hour window; 0 pauses AI dispatch. |
+| Daily AI limit | Maximum scheduled-task dispatch attempts in a rolling 24-hour window, including Run now; 0 pauses task dispatch. Manual editor improvements are independent. |
 
 The first three settings are also native HA select entities. They read and
 write the same persisted app configuration. Select values are synchronized

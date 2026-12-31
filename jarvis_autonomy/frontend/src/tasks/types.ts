@@ -13,7 +13,6 @@ export type TaskInput = {
   variables?: Record<string, unknown>;
   target?: string;
   message?: string;
-  use_default_ai_task?: boolean;
 };
 
 export type Task = {
@@ -23,7 +22,11 @@ export type Task = {
   next_run: number | null;
 };
 
-export type TargetInventory = { default_agent: string | null; targets: string[]; default_ai_task?: string | null; event_entities?: string[] };
+export function hasRetiredAiTarget(task: Task) {
+  const payload = task.definition.payload;
+  return payload.use_default_ai_task === true || Boolean(payload.target?.startsWith("ai_task."));
+}
+export type TargetInventory = { default_agent: string | null; targets: string[]; event_entities?: string[] };
 
 export type Run = {
   id: string;

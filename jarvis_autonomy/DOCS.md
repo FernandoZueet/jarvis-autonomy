@@ -1,7 +1,7 @@
 # Jarvis Autonomy
 
 Manage schedules, named prompts, memory, news and MCP tools through Home
-Assistant Ingress. Update both the app and the custom integration to 0.12.2.
+Assistant Ingress. Update both the app and the custom integration to 0.13.0.
 
 1. Start the app. It creates distinct private connection credentials and
    publishes them through authenticated Supervisor discovery.
@@ -21,9 +21,9 @@ No manual credentials are required when using Supervisor. Home Assistant Contain
 must not be logged or exposed outside the Home Assistant network. Ingress is
 a shared authenticated administrative workspace, not independent role-based access.
 
-The daily limit defaults to 100 AI dispatch attempts per rolling 24 hours;
-0 pauses AI dispatch. It is configurable in Settings. Record-only tasks,
-memory, feeds and prompt preview do not consume quota. Imported news text is
+The daily limit defaults to 100 scheduled-task AI dispatch attempts per rolling 24 hours;
+0 pauses scheduled-task AI dispatch. It is configurable in Settings. Record-only tasks,
+memory, feeds, prompt preview and manual Improve with AI requests do not consume quota. Older tasks using AI Task as a destination are disabled until edited. AI Task is now used only for manual editor suggestions. Imported news text is
 untrusted data; only public direct HTTP(S) RSS/Atom endpoints are supported.
 
 The in-app **Help & guides** page has examples. Read the documentation and

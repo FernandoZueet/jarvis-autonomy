@@ -16,7 +16,7 @@ audit and recovery mechanisms have been tested.
    single-instance native actions, scheduled text prompts and opt-in satellite
    start-conversation dispatch with blocking sensor (implemented), MCP
    task tools and exposure switches, approved HA state and numeric threshold
-   triggers with cooldown, AI Task generation and a global rolling daily dispatch
+   triggers with cooldown and a global rolling daily dispatch
    limit (implemented). Richer compound conditions and per-agent budgets remain planned.
 4. **Memory (implemented):** persistent CRUD, provenance, expiration, SQLite FTS5
    search, categories, tags, native actions and per-record MCP sharing.
@@ -25,7 +25,7 @@ audit and recovery mechanisms have been tested.
    per-feed MCP sharing. Untrusted feed content cannot instruct tools.
 6. **Prompts (accelerated):** named templates, HA Jinja rendering, preview, bounded
    revision history, task prompt_slug integration, native actions and individually
-   gated MCP read/render tools and inline Jinja (implemented). Managed composition by slug
+   gated MCP read/render tools, inline Jinja and manual AI-assisted editor suggestions (implemented). Managed composition by slug
    remains planned.
 7. **Assist and MCP controls (implemented foundation):** approved destination and
    event entities, AI Task select, diagnostic sensors, existing satellite blocking

@@ -1,4 +1,4 @@
-"""State event queue, permissions and AI Task dispatch coverage."""
+"""State event queue, permissions and retired destination coverage."""
 import asyncio
 import time
 
@@ -11,7 +11,7 @@ from jarvis_api.main import create_app
 from jarvis_api.settings import Settings
 from jarvis_api.tasks.dispatch import PromptDispatch
 from jarvis_api.tasks.models import StateEvent, StateTrigger, TaskDefinition
-from jarvis_api.tasks.store import TaskStore
+from jarvis_api.tasks.store import TaskStore, TaskConflict
 from jarvis_api.tasks.service import TaskInput
 from jarvis_api.panel import PanelActor
 
@@ -37,7 +37,7 @@ def schedule():
 
 def task_definition():
     return TaskDefinition(name="Door alert", handler="ha.prompt", schedule=schedule(),
-                          payload={"prompt": "Door opened", "use_default_ai_task": True})
+                          payload={"prompt": "Door opened", "target": "conversation.main"})
 
 
 def test_state_trigger_validation_and_cooldown(store):
@@ -87,10 +87,10 @@ def test_event_endpoint_is_native_only_and_approved(tmp_path):
         assert client.post(path, headers=headers, json=payload).json() == {"queued": 0}
         assert client.post(path, headers=headers, json={**payload, "entity_id": "light.unapproved"}).status_code == 403
         definition = {"name": "Door event", "schedule": schedule().model_dump(), "prompt": "Door opened",
-                      "use_default_ai_task": True}
+                      "target": "conversation.main"}
         task = client.post("/api/v1/tasks", headers=panel, json=definition)
         assert task.status_code == 201
-        assert task.json()["definition"]["payload"]["use_default_ai_task"] is True
+        assert task.json()["definition"]["payload"]["target"] == "conversation.main"
         watch = "/api/v1/bridge/tasks/event-entities"
         assert client.get("/api/v1/tasks/event-entities", headers=panel).status_code == 403
         assert client.get(watch, headers=headers).json() == {"entity_ids": []}
@@ -107,7 +107,7 @@ def test_event_endpoint_is_native_only_and_approved(tmp_path):
         assert client.get(watch, headers=headers).json() == {"entity_ids": []}
 
 
-def test_ai_task_dispatch_keeps_default_and_event_entity():
+def test_conversation_dispatch_keeps_target_and_event_entity():
     async def exercise():
         from jarvis_api.tasks.models import Task, Run
         definition = task_definition()
@@ -119,7 +119,7 @@ def test_ai_task_dispatch_keeps_default_and_event_entity():
         future = asyncio.create_task(dispatcher.execute(task, run))
         await asyncio.sleep(0)
         job = dispatcher.take()
-        assert job.use_default_ai_task and job.event_entity == ENTITY and job.target is None
+        assert job.event_entity == ENTITY and job.target == "conversation.main"
         future.cancel()
         with pytest.raises(asyncio.CancelledError):
             await future
@@ -149,3 +149,58 @@ def test_numeric_threshold_crossing_is_finite_and_exclusive(store):
     assert store.queue_state_event(event(NOW, old="27", new="28", entity=sensor), NOW) == 1
     claimed, _ = store.claim(NOW)
     assert claimed.id == task.id
+
+
+@pytest.mark.parametrize("legacy", [{"use_default_ai_task": True}, {"target": "ai_task.old"}])
+def test_retired_destinations_disabled_and_preserved_until_edited(store, legacy):
+    from sqlalchemy import update
+    from jarvis_api.tasks.models import Interval, Task, Run
+
+    definition = TaskDefinition(name="Old AI task", handler="ha.prompt", schedule=Interval(seconds=60),
+                                payload={"prompt": "Old instructions", **legacy})
+    with pytest.raises(TaskConflict, match="no longer a scheduled destination"):
+        store.create(definition, NOW)
+    valid = definition.model_copy(update={"payload": {"prompt": "New instructions"}})
+    task = store.create(valid, NOW, enabled=True)
+    # Simulate a persisted task created by an older release.
+    with store.engine.begin() as conn:
+        conn.execute(update(store.tasks).where(store.tasks.c.id == task.id).values(
+            definition=definition.model_dump(mode="json")))
+    original = store.get(task.id)
+    assert original.enabled
+    with pytest.raises(TaskConflict, match="no longer a scheduled destination"):
+        store.claim(NOW, task_id=task.id)
+    # Even if an unsupported task somehow reaches the native handoff,
+    # no request is submitted.
+    run = Run(id="run", task_id=task.id, scheduled_at=NOW, started_at=NOW,
+              finished_at=None, status="running", detail=None)
+    dispatcher = PromptDispatch(True)
+    with pytest.raises(TaskConflict, match="no longer a scheduled destination"):
+        asyncio.run(dispatcher.execute(original, run))
+    assert dispatcher.take() is None
+    store.recover(NOW + 1)
+    migrated = store.get(task.id)
+    assert not migrated.enabled and migrated.next_run is None and migrated.definition == definition
+    with pytest.raises(TaskConflict, match="no longer a scheduled destination"):
+        store.set_enabled(task.id, True, NOW)
+    with pytest.raises(TaskConflict, match="no longer a scheduled destination"):
+        store.edit(task.id, valid.model_copy(update={"handler": "system.record", "payload": {}}), NOW)
+    store.edit(task.id, valid, NOW)
+    assert store.set_enabled(task.id, True, NOW).enabled
+    assert store.claim(NOW+60)[0].definition == valid
+
+
+def test_reject_retired_task_input_and_filter_legacy_inventory():
+    from jarvis_api.tasks.dispatch import TargetInventory
+    from jarvis_api.mcp_tools.registry import Create
+    base = {"name": "Example", "schedule": {"kind": "interval", "seconds": 60}, "prompt": "Test"}
+    mcp = {"name": "Example", "schedule_kind": "interval", "interval_seconds": 60, "prompt": "Test"}
+    for legacy in ({"use_default_ai_task": True}, {"target": "ai_task.old"}):
+        with pytest.raises(ValidationError):
+            TaskInput(**base, **legacy)
+        with pytest.raises(ValidationError):
+            Create(**mcp, **legacy)
+    assert "use_default_ai_task" not in Create.model_json_schema()["properties"]
+    inventory = TargetInventory(default_ai_task="ai_task.old", targets=["ai_task.old", "conversation.main"])
+    assert inventory.targets == ["conversation.main"]
+    assert inventory.default_ai_task == "ai_task.old"

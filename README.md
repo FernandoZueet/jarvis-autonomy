@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Integrated autonomy development — 0.12.2.** This is not a production release or a validated HACS listing.
+**Status: Integrated autonomy development — 0.13.0.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -61,6 +61,8 @@ Version 0.12.0 uses Assist exposure for event authorization, monitors only entit
 Version 0.12.1 simplifies the in-app prompt examples and documentation to use plain text and native Home Assistant Jinja without runtime variables.
 
 Version 0.12.2 unifies the task and prompt editor layout and explains how to access saved prompt attributes through Home Assistant entities.
+
+Version 0.13.0 reserves the default AI Task for manual **Improve with AI** in the shared editors. Scheduled destinations are conversation agents and Assist satellites; legacy AI Task schedules are disabled and retained for editing.
 
 ## Documentation
 

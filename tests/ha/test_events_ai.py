@@ -6,6 +6,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 import time
+import json
 
 from homeassistant.core import Event, HomeAssistant, State, SupportsResponse
 
@@ -21,6 +22,7 @@ class EventAndAITaskTests(IsolatedAsyncioTestCase):
         self.hass.states.async_set("ai_task.approved", "unknown")
         self.hass.states.async_set("ai_task.private", "unknown")
         self.calls = []
+        self.answer = "It is sunny."
         self.hass.states.async_set("binary_sensor.door", "off")
         mocked = patch("custom_components.jarvis_autonomy.dispatch.async_should_expose",
                        side_effect=lambda _hass, assistant, entity: assistant == "conversation" and entity == "binary_sensor.door")
@@ -29,7 +31,7 @@ class EventAndAITaskTests(IsolatedAsyncioTestCase):
 
         async def generate(call):
             self.calls.append(dict(call.data))
-            return {"data": "It is sunny."}
+            return {"data": self.answer}
         self.hass.services.async_register("ai_task", "generate_data", generate,
                                           supports_response=SupportsResponse.ONLY)
 
@@ -44,16 +46,52 @@ class EventAndAITaskTests(IsolatedAsyncioTestCase):
         await worker.async_poll_once()
         return client.async_request.call_args.args[-1]
 
-    async def test_ai_task_generation_and_allowlist(self):
-        expected = {"ok": True, "output": "It is sunny."}
-        self.assertEqual(await self._dispatch(use_default_ai_task=True), expected)
-        self.assertEqual(self.calls[-1], {"entity_id": "ai_task.approved",
-                                         "instructions": "Weather context",
-                                         "task_name": "Jarvis Autonomy scheduled prompt"})
+    async def test_scheduled_ai_task_dispatch_is_retired(self):
+        self.assertEqual(await self._dispatch(use_default_ai_task=True), {"ok": False})
         self.assertEqual(await self._dispatch(target="ai_task.private"), {"ok": False})
-        self.assertEqual(await self._dispatch(use_default_ai_task=True, event_entity="binary_sensor.revoked"), {"ok": False})
-        self.assertEqual(await self._dispatch(target="ai_task.approved", event_entity="binary_sensor.door"), expected)
+        self.assertEqual(await self._dispatch(target="ai_task.approved", event_entity="binary_sensor.door"), {"ok": False})
+        self.assertEqual(await self._dispatch(use_default_ai_task=True, target="conversation.approved"), {"ok": False})
+        self.assertEqual(self.calls, [])
+
+    async def _improve(self, *, default="ai_task.approved", **fields):
+        client = AsyncMock()
+        job = {"run_id": str(uuid4()), "expires_at": int(time.time()) + 45,
+               "text": "Weather {{ states('sensor.weather') }}", "instructions": "Make it shorter",
+               "mode": "prompt", "target": "ai_task.approved", **fields}
+        client.async_request.side_effect = [job, None]
+        worker = PromptWorker(self.hass, client, None, default_ai_task=default)
+        worker._render = AsyncMock()
+        await worker.async_improve_once()
+        worker._render.assert_not_awaited()
+        self.assertEqual(client.async_request.call_args.args[:2], ("POST", f"improve/{job['run_id']}/result"))
+        return client.async_request.call_args.args[-1]
+
+    async def test_editor_uses_only_default_ai_task_and_raw_text(self):
+        self.assertEqual(await self._improve(), {"ok": True, "output": "It is sunny."})
+        data = self.calls[-1]
+        self.assertEqual(data["entity_id"], "ai_task.approved")
+        self.assertEqual(data["task_name"], "Jarvis Autonomy draft improvement")
+        self.assertIn("Preserve all Jinja", data["instructions"])
+        self.assertEqual(json.loads(data["instructions"].split("\n", 1)[1]),
+                         {"draft": "Weather {{ states('sensor.weather') }}", "guidance": "Make it shorter"})
+        self.assertEqual(await self._improve(text="", instructions="Draft a weather prompt", mode="task"),
+                         {"ok": True, "output": "It is sunny."})
+        self.assertEqual(await self._improve(target="ai_task.private"), {"ok": False, "error": "unavailable"})
+        self.assertEqual(await self._improve(default=None), {"ok": False, "error": "unavailable"})
+        self.assertEqual(await self._improve(expires_at=1), {"ok": False, "error": "timeout"})
+        self.assertEqual(await self._improve(text="", instructions=""), {"ok": False, "error": "failed"})
         self.assertEqual(len(self.calls), 2)
+
+    async def test_editor_rejects_blank_oversized_and_unavailable_output(self):
+        self.answer = " "
+        self.assertEqual(await self._improve(), {"ok": False, "error": "invalid_output"})
+        self.answer = "x" * 8001
+        self.assertEqual(await self._improve(), {"ok": False, "error": "invalid_output"})
+        self.answer = {"not": "text"}
+        self.assertEqual(await self._improve(), {"ok": False, "error": "invalid_output"})
+        self.hass.states.async_set("ai_task.approved", "unavailable")
+        self.assertEqual(await self._improve(), {"ok": False, "error": "unavailable"})
+        self.assertEqual(len(self.calls), 3)
 
     async def test_event_queue_drops_unapproved_and_attribute_changes(self):
         worker = PromptWorker(self.hass, AsyncMock(), None, event_entities=["binary_sensor.door"])

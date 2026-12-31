@@ -157,6 +157,12 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
                                     conversation_agent="conversation.approved"))
         data = {"name": "Test", "schedule": {"kind": "interval", "seconds": 60}}
         with patch.object(ConfigEntries, "async_entries", return_value=[entry]):
+            from probatio.error import MultipleInvalid
+            for retired in ({"use_default_ai_task": True}, {"target": "ai_task.editor"}):
+                with self.assertRaises(MultipleInvalid):
+                    await self.hass.services.async_call("jarvis_autonomy", "create_task",
+                        {**data, "prompt": "Check the weather", **retired}, blocking=True, return_response=True)
+            client.async_request.assert_not_awaited()
             result = await self.hass.services.async_call("jarvis_autonomy", "create_task",
                 {**data, "prompt": "Check the weather"}, blocking=True, return_response=True)
             self.assertEqual(result["id"], "created")

@@ -80,6 +80,14 @@ function PromptGuide() {
       </Steps>
       <Note>Slugs cannot be renamed; the name and template can be edited. The latest 20 revisions are retained. A prompt referenced by a task cannot be deleted.</Note>
     </Section>
+    <Section title="Improve with AI">
+      <Steps>
+        <Step title="Choose the AI Task"><p>Select a Default AI Task in Jarvis Settings, or use its native Home Assistant select.</p></Step>
+        <Step title="Open Improve with AI"><p>In either the Tasks or Prompts editor, click Improve with AI. Optionally describe what to change; if the editor is empty, describe the prompt to create.</p></Step>
+        <Step title="Review and apply"><p>Generate a suggestion, review it and choose Apply suggestion to replace the editor text. Save manually when satisfied.</p></Step>
+      </Steps>
+      <Note>The configured AI provider receives the raw prompt and your guidance. Jinja is not evaluated and no Home Assistant actions are executed. AI suggestions may contain mistakes; review all expressions and entity IDs. Editor improvements are manual, not part of the scheduled dispatch quota.</Note>
+    </Section>
     <Section title="Read a saved prompt through its entity">
       <p>Both Tasks and Prompts use the same Jinja editor with entity autocomplete. In either editor, use Home Assistant's <code>state_attr()</code> function to retrieve a property of a saved prompt sensor.</p>
       <Snippet label="Read the raw template" value={promptAttributeExample} />
@@ -162,10 +170,9 @@ function TasksGuide() {
     <Section title="Choose what happens at execution">
       <div className="help-destinations">
         <div><span className="help-tag">Process</span><h3>Conversation agent</h3><code>conversation.process</code><p>Processes a prompt through the default or specifically approved agent. Its own tool permissions govern what actions it can take. Plain speech output is stored in run history.</p></div>
-        <div><span className="help-tag">Generate</span><h3>AI Task</h3><code>ai_task.generate_data</code><p>Generates text using the default or approved AI Task entity. Output is stored in run history; no voice conversation or arbitrary action is dispatched.</p></div>
         <div><span className="help-tag">Speak</span><h3>Assist satellite</h3><code>assist_satellite.start_conversation</code><p>An approved, idle satellite speaks a literal opening message, then listens with its own pipeline. The rendered prompt supplies conversation context.</p></div>
       </div>
-      <Note>Choose destinations in Jarvis Settings. The optional binary block sensor allows a satellite start only when off; on, unknown, unavailable or missing blocks it. The Default AI Task select lets you choose from Home Assistant AI Task entities.</Note>
+      <Note>Choose destinations in Jarvis Settings. The optional binary block sensor allows a satellite start only when off; on, unknown, unavailable or missing blocks it. AI Task is reserved for Improve with AI in the editors. Older AI Task destinations are disabled until edited.</Note>
     </Section>
     <Section title="Examples">
       <p>Create a daily task from a native action, then review and enable the returned task ID.</p>
@@ -231,14 +238,14 @@ function SettingsGuide() {
     <Section title="Home Assistant defaults">
       <div className="help-card-grid">
         <div><h3>Conversation agent</h3><p>Default destination for scheduled AI prompts.</p></div>
-        <div><h3>AI Task</h3><p>Default destination when a task requests generated data.</p></div>
+        <div><h3>AI Task</h3><p>Generates or improves draft text manually in either prompt editor.</p></div>
         <div><h3>Conversation block sensor</h3><p>Satellite conversations are blocked unless the configured binary sensor is off.</p></div>
-        <div><h3>Allowed destinations</h3><p>Additional agents, AI tasks and satellites that scheduled prompts may target.</p></div>
+        <div><h3>Allowed destinations</h3><p>Additional agents and satellites that scheduled prompts may target.</p></div>
       </div>
       <p>Assist exposure is managed in Home Assistant, not in Jarvis Settings.</p>
     </Section>
     <Section title="MCP execution limits">
-      <p>Allow MCP prompt execution controls whether MCP-owned tasks can invoke AI. Daily AI limit bounds the number of dispatches. Tool exposure switches are in MCP tools.</p>
+      <p>Allow MCP prompt execution controls whether MCP-owned tasks can invoke AI. The daily scheduled AI limit bounds task dispatches, including Run now. Manual editor improvements are independent. Tool exposure switches are in MCP tools.</p>
     </Section>
   </>;
 }

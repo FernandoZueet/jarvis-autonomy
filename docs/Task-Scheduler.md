@@ -110,7 +110,7 @@ a synthetic local identity is used. Do not interpret panel_admin as a general
 administrative authorization API. The native integration optionally manages and dispatches prompt tasks using a
 distinct capability token and HA admin actions. Configuring the agent grants
 shared panel users access to its tools through scheduled prompts. Arbitrary
-service dispatch, detailed role permissions, events and AI Task remain future work. No privileged
+service dispatch and detailed role permissions remain future work. AI Task is available only to the manual editor improvement workflow; it is not an autonomous destination. No privileged
 Supervisor Core API access is requested.
 
 Use a single scheduler instance in one process. The eventual production action

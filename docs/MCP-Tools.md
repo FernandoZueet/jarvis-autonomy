@@ -93,6 +93,6 @@ The read-only `tasks_targets` and `events_list_entities` tools expose only
 the current approved destination/entity IDs, not HA state history. MCP may
 create approved state-transition tasks with exact states or `above`/`below`
 numeric crossing thresholds; it cannot emit HA state events. The configured
-daily AI dispatch cap applies to every real scheduled or manual dispatch.
+daily AI dispatch cap applies to every real task dispatch, including Run now. Improve with AI is a separate manual editor operation, not an MCP tool.
 
 The News module also exposes `news_mark_read` to mark an article from a shared feed as read by ID. It is independently switchable and does not delete articles. MCP-created memories are shared automatically. State-trigger entities come from Home Assistant Assist exposure, with no separate Jarvis allowlist.

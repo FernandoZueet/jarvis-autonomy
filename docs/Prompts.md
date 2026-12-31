@@ -49,6 +49,25 @@ not restored from historical revisions. Concurrent edits require the current
 revision number. Deleting a prompt referenced by any task is rejected, including
 disabled tasks.
 
+## Improve with AI
+
+The Tasks and Prompts editors both offer **Improve with AI**. Configure
+**Default AI Task** in Jarvis Settings (or via the synchronized native select).
+Open the modal, optionally describe the desired changes, and generate a
+suggestion. An empty editor requires instructions to draft new text. Review
+the suggestion, including any Jinja expressions and entity IDs, before
+selecting **Apply suggestion**. Applying replaces the editor text only;
+saving is a separate action. Canceling leaves the original unchanged.
+
+The selected Home Assistant AI Task receives the raw editor source and optional
+guidance, without evaluating Jinja or sending live entity state values.
+This calls `ai_task.generate_data` for text only and does not dispatch a
+conversation, execute a template or start a schedule. Do not send secrets
+to a provider. The app does not persist suggestions or editor requests;
+only explicitly saved edits become persistent. One improvement may be pending
+at a time. This manual action is independent of the scheduled AI dispatch
+quota and is not exposed to MCP. See [Settings](Settings.md).
+
 ## Scheduled tasks
 
 The Tasks panel has one prompt field: enter plain text or Jinja. The raw text is

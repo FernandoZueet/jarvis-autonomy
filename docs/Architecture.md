@@ -26,9 +26,9 @@ off the async event loop.
 | Tasks | CRUD, enable/disable, pause until, expiry, run now, history, cron, one-off, interval, state and numeric events, solar triggers and conditions |
 | Memory | CRUD, categories, tags, expiry, provenance, search; optional semantic search later |
 | News | RSS/Atom subscription CRUD, enable/disable, refresh, polling, deduplication, search, read/favorite, retention, OPML |
-| Prompts | Named Jinja templates, validated variables, composition, versioning, preview and restoration |
+| Prompts | Named Jinja templates, validated variables, composition, versioning, preview, restoration and manual AI-assisted editing |
 | Assist | Discover conversation agents, AI Task entities and satellites; announce, ask and start conversation |
-| Execution | Dispatch direct actions or conversation/AI Task requests through Home Assistant without a separate LLM engine |
+| Execution | Dispatch approved conversation or Assist satellite requests through Home Assistant without a separate LLM engine |
 | Security | Identity, authentication foundation, per-tool allow rules, policy checks, redaction and audit |
 
 A task stores a durable ID, owner and creator, triggers, conditions, actions,
@@ -48,8 +48,7 @@ switch; refresh feeds button; daily AI execution limit number.
 Discover options dynamically. Do not silently substitute a missing preferred
 agent or satellite. Use stable entity IDs. Prefer push updates.
 
-AI Task is a one-shot data generation interface, distinct from a conversation
-agent that can use tools. The latter executes through conversation.process.
+AI Task is a one-shot data generation interface, used only for manual editor suggestions, distinct from a conversation agent that can use tools. The latter executes through conversation.process.
 Voice conversations use assist_satellite.start_conversation only when supported
 by the satellite's configured pipeline. Do not assume a selected conversation
 agent can override a satellite's pipeline. Use existing Home Assistant notification
@@ -113,10 +112,10 @@ scheduler concurrency. Use SQLite full-text search before evaluating embeddings.
 ## Integrated domains (0.9.0)
 
 Memory CRUD and FTS5 search, news collection and retention, named prompt
-rendering, state-event scheduling and AI Task generation are independent
+rendering, state-event scheduling and manual AI-assisted editing are independent
 modules in the same app. A single news worker performs bounded public feed
 requests independently of the one AI dispatch worker. A rolling 24-hour
 quota stored in SQLite limits prompt dispatch attempts (including uncertain
-attempts). No additional AI provider or database service is required.
+attempts). Editor improvements use a separate authenticated, bounded in-memory handoff; only the default AI Task receives raw text and guidance. No additional AI provider or database service is required.
 Home Assistant's existing task bridge provides low-frequency diagnostic
 counters and the companion AI Task selector.

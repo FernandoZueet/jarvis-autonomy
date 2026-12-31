@@ -82,3 +82,30 @@ def test_inline_jinja_handoff_and_plain_text(tmp_path):
                 assert (job["template"],job["prompt"]) == ((prompt,None) if "{{" in prompt else (None,prompt))
                 assert client.post("/api/v1/bridge/dispatch/"+job["run_id"]+"/result",headers=bridge,json={"ok":True,"output":"OK"}).status_code == 204
                 assert future.result(timeout=3).status_code == 201
+
+    
+def test_legacy_ai_task_allowlist_filtered_but_improvement_default_retained(tmp_path):
+    from jarvis_api.panel_settings import OperationalSettings, SettingsPatch, SettingsStore
+    from jarvis_api.database import initialize_database, make_engine
+    from pydantic import ValidationError
+    import pytest
+
+    initial = OperationalSettings(ai_task_entity="ai_task.text", allowed_targets=["conversation.main", "ai_task.old"])
+    assert initial.allowed_targets == ["conversation.main"]
+    assert initial.ai_task_entity == "ai_task.text"
+    with pytest.raises(ValidationError):
+        SettingsPatch(allowed_targets=["ai_task.old"])
+    initialize_database(tmp_path)
+    engine = make_engine(tmp_path / "jarvis.db")
+    try:
+        from sqlalchemy import text
+        import json
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO panel_settings(id,revision,settings) VALUES(1,1,:settings)"),
+                         {"settings":json.dumps({"allowed_targets":["conversation.main","ai_task.old"],
+                                                 "ai_task_entity":"ai_task.text"})})
+        _, settings = SettingsStore(engine).read()
+        assert settings.allowed_targets == ["conversation.main"]
+        assert settings.ai_task_entity == "ai_task.text"
+    finally:
+        engine.dispose()

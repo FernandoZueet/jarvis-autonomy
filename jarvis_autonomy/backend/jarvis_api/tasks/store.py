@@ -6,7 +6,7 @@ from uuid import uuid4
 from sqlalchemy import MetaData, Table, select, update, delete, insert, func, text
 from sqlalchemy.engine import Engine
 
-from .models import Interval, Run, Task, TaskDefinition, StateEvent, StateTrigger
+from .models import Interval, Run, Task, TaskDefinition, StateEvent, StateTrigger, retired_ai_task, RETIRED_AI_TASK_ERROR
 
 HISTORY_LIMIT = 100
 MAX_TASKS = 1000
@@ -95,6 +95,8 @@ class TaskStore:
 
     @staticmethod
     def _check_prompt_reference(conn, definition):
+        if retired_ai_task(definition.payload):
+            raise TaskConflict(RETIRED_AI_TASK_ERROR)
         slug = definition.payload.get("prompt_slug")
         if slug and not conn.execute(text("SELECT 1 FROM prompts WHERE slug=:slug"), {"slug": slug}).first():
             raise TaskConflict("Saved prompt not found")
@@ -124,6 +126,8 @@ class TaskStore:
         with self._write() as conn:
             task = self._get(conn, task_id)
             self._assert_idle(conn, task_id)
+            if retired_ai_task(task.definition.payload) and (definition.handler != "ha.prompt" or not (definition.payload.get("prompt") or definition.payload.get("prompt_slug"))):
+                raise TaskConflict(RETIRED_AI_TASK_ERROR)
             if task.enabled and task.definition.handler != definition.handler:
                 raise TaskConflict("Disable the task before changing its action")
             self._check_prompt_reference(conn, definition)
@@ -147,6 +151,8 @@ class TaskStore:
                     *, actor_id: str | None = None) -> Task:
         with self._write() as conn:
             task = self._get(conn, task_id)
+            if enabled and retired_ai_task(task.definition.payload):
+                raise TaskConflict(RETIRED_AI_TASK_ERROR)
             if enabled and task.definition.handler == "ha.script":
                 raise TaskConflict("Legacy script tasks must be converted to prompts")
             if task.enabled == enabled:
@@ -178,6 +184,9 @@ class TaskStore:
                 ~self._running_tasks())).mappings().all()
             for row in rows:
                 task = Task.model_validate(dict(row))
+                if retired_ai_task(task.definition.payload):
+                    conn.execute(update(self.tasks).where(self.tasks.c.id == task.id).values(enabled=False, next_run=None, updated_at=now))
+                    continue
                 schedule = task.definition.schedule
                 if not isinstance(schedule, StateTrigger) or not schedule.matches(event):
                     continue
@@ -211,6 +220,8 @@ class TaskStore:
         with self._write() as conn:
             if task_id is not None:
                 task = self._get(conn, task_id)
+                if retired_ai_task(task.definition.payload):
+                    raise TaskConflict(RETIRED_AI_TASK_ERROR)
                 if not task.enabled:
                     raise TaskConflict("Task is disabled")
                 self._assert_idle(conn, task_id)
@@ -225,6 +236,9 @@ class TaskStore:
                 if row is None:
                     return None
                 task = Task.model_validate(dict(row))
+                if retired_ai_task(task.definition.payload):
+                    conn.execute(update(self.tasks).where(self.tasks.c.id == task.id).values(enabled=False, next_run=None, updated_at=now))
+                    return None
             due = task.next_run if task_id is None else None
             skipped = False
             if due is not None:
@@ -266,6 +280,14 @@ class TaskStore:
     def recover(self, now: int) -> int:
         """Call at startup with exclusive ownership of the scheduler process."""
         with self._write() as conn:
+            # Disable retired scheduled AI Task definitions before scheduling starts.
+            # Preserve the exact definition and run history for manual conversion.
+            rows = conn.execute(select(self.tasks.c.id, self.tasks.c.definition).where(
+                self.tasks.c.enabled.is_(True) | self.tasks.c.next_run.is_not(None))).all()
+            retired = [row.id for row in rows if retired_ai_task(row.definition.get("payload", {}))]
+            if retired:
+                conn.execute(update(self.tasks).where(self.tasks.c.id.in_(retired)).values(
+                    enabled=False, next_run=None, updated_at=now))
             # State events are live-only. Drop pending transitions on app restart.
             conn.execute(update(self.tasks).where(
                 func.json_extract(self.tasks.c.definition, "$.schedule.kind") == "state"
