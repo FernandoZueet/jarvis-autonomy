@@ -66,8 +66,17 @@ def current_inventory(request: Request) -> TargetInventory:
 
 def check_approved_entity(request: Request, data: TaskInput) -> None:
     if isinstance(data.schedule, StateTrigger) and data.schedule.entity_id not in current_inventory(request).event_entities:
-        raise HTTPException(409, "Approve this event entity in Settings first")
+        raise HTTPException(409, "Expose this entity to Assist in Home Assistant first")
 
+
+
+@router.get("/event-entities")
+async def watched_event_entities(request: Request, _actor: Actor, svc: Service):
+    """Only the native bridge needs the enabled-task subscription inventory."""
+    from asyncio import to_thread
+    if not getattr(request.state, "native_tasks_authenticated", False):
+        raise HTTPException(403, "Event subscriptions require the Home Assistant bridge")
+    return {"entity_ids": await to_thread(svc.store.enabled_event_entities)}
 
 
 @router.post("/events")

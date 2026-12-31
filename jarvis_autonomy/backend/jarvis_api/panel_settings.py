@@ -1,5 +1,6 @@
 """Shared operational settings, separate from capability credentials."""
 from asyncio import to_thread
+import json
 import time
 from typing import Annotated
 
@@ -22,7 +23,6 @@ class OperationalSettings(Model):
     ai_task_entity: str | None = Field(default=None, pattern=r"^ai_task\.[a-z0-9_]{1,100}$")
     block_sensor: str | None = Field(default=None, pattern=r"^binary_sensor\.[a-z0-9_]{1,100}$")
     allowed_targets: list[Target] = Field(default_factory=list, max_length=100)
-    allowed_event_entities: list[EntityId] = Field(default_factory=list, max_length=100)
 
 
 class SettingsPatch(Model):
@@ -30,7 +30,6 @@ class SettingsPatch(Model):
     ai_task_entity: str | None = Field(default=None, pattern=r"^ai_task\.[a-z0-9_]{1,100}$")
     block_sensor: str | None = Field(default=None, pattern=r"^binary_sensor\.[a-z0-9_]{1,100}$")
     allowed_targets: list[Target] | None = Field(default=None, max_length=100)
-    allowed_event_entities: list[EntityId] | None = Field(default=None, max_length=100)
     revision: int | None = Field(default=None, ge=0, strict=True)
 
 
@@ -54,7 +53,12 @@ class SettingsStore:
 
     @staticmethod
     def _decode(row):
-        return (row.revision, OperationalSettings.model_validate_json(row.settings)) if row else (0, OperationalSettings())
+        if row:
+            settings = json.loads(row.settings)
+            # Deprecated legacy allowlist must never grant event access.
+            settings.pop("allowed_event_entities", None)
+            return row.revision, OperationalSettings.model_validate(settings)
+        return 0, OperationalSettings()
 
     def write(self, *, initial=None, patch=None):
         with self.engine.begin() as conn:
@@ -71,7 +75,6 @@ class SettingsStore:
                 updated = OperationalSettings.model_validate({**current.model_dump(), **fields})
             updated = updated.model_copy(update={
                 "allowed_targets": sorted(set(updated.allowed_targets)),
-                "allowed_event_entities": sorted(set(updated.allowed_event_entities)),
             })
             if revision and updated == current:
                 return revision, current

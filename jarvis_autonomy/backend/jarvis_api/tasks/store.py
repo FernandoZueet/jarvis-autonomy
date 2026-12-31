@@ -73,6 +73,16 @@ class TaskStore:
                                 .limit(limit).offset(offset)).mappings()
             return [Task.model_validate(dict(row)) for row in rows]
 
+    def enabled_event_entities(self) -> list[str]:
+        """Only state entities referenced by enabled tasks need monitoring."""
+        entity = func.json_extract(self.tasks.c.definition, "$.schedule.entity_id")
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(entity).where(
+                self.tasks.c.enabled.is_(True),
+                func.json_extract(self.tasks.c.definition, "$.schedule.kind") == "state",
+            ).distinct().order_by(entity).limit(3000)).scalars()
+            return [item for item in rows if isinstance(item, str)]
+
     @staticmethod
     def _next(definition: TaskDefinition, now: int, enabled: bool) -> int | None:
         # Validate even disabled schedules, to avoid impossible dormant tasks.

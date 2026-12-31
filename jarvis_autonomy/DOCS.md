@@ -1,15 +1,16 @@
 # Jarvis Autonomy
 
 Manage schedules, named prompts, memory, news and MCP tools through Home
-Assistant Ingress. Update both the app and the custom integration to 0.11.3.
+Assistant Ingress. Update both the app and the custom integration to 0.12.0.
 
 1. Start the app. It creates distinct private connection credentials and
    publishes them through authenticated Supervisor discovery.
 2. Confirm Jarvis Autonomy in Home Assistant Settings > Devices & services;
    existing installations should reload the companion integration after updating.
 3. Open Jarvis **Settings** to choose a default conversation agent, AI Task,
-   optional voice conversation block sensor, additional destinations and
-   event entities. Native selects mirror the three default choices.
+   optional voice conversation block sensor and additional destinations.
+   Event entities are managed through Home Assistant Assist exposure. Native
+   selects mirror the three default choices.
 4. Create a task using plain text, inline Jinja, or a saved prompt slug. New
    tasks start disabled. Only trusted administrators should author templates.
 5. Use **MCP tools** to enable the individual tools and **Settings** to

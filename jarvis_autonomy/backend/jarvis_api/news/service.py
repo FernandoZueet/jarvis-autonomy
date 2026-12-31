@@ -62,12 +62,16 @@ class NewsService:
 
     async def serve(self):
         next_prune = 0
+        next_daily = 0
         while True:
             self._wake.clear()
             try:
                 if time.monotonic() >= next_prune:
                     await _db(self.store.prune_all)
                     next_prune = time.monotonic() + 3600
+                if time.monotonic() >= next_daily:
+                    await _db(self.store.prune_daily)
+                    next_daily = time.monotonic() + 60
                 if await self.poll_once():
                     # Yield after quick responses to keep other tasks responsive.
                     from asyncio import sleep

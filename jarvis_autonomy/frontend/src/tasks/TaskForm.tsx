@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { TemplateEditor } from "../editor/TemplateEditor";
 import type { Schedule, Task, TaskInput, TargetInventory } from "./types";
 import { api } from "../api";
 import type { Prompt } from "../prompts/types";
@@ -71,7 +72,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
       next = { kind, seconds: number };
     } else if (kind === "state") {
       const number = Number(cooldown);
-      if (!eventEntity || !(inventory.event_entities ?? []).includes(eventEntity)) { setFormError("Choose an approved event entity."); return; }
+      if (!eventEntity || !(inventory.event_entities ?? []).includes(eventEntity)) { setFormError("Choose an entity exposed to Assist in Home Assistant."); return; }
       if (!Number.isInteger(number) || number < 60 || number > 86400) { setFormError("Cooldown must be between 60 and 86,400 seconds."); return; }
       if (eventFilter === "numeric") {
         const lower = above.trim() ? Number(above) : null;
@@ -111,7 +112,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
           <optgroup label="Start voice conversation">{inventory.targets.filter(id => id.startsWith("assist_satellite.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
         </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Satellites use their own Assist pipeline."}</small></label>
         {isSatellite && <label className="field">Opening message<textarea required rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Would you like to hear the news?" /><small>This is spoken before listening for your answer.</small></label>}
-        <label className="field">{isSatellite ? "AI context / prompt" : "AI prompt"}<textarea className="template-editor" rows={5} maxLength={8000} value={prompt} disabled={legacyStatus !== "ready"} onChange={e => setPrompt(e.target.value)} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>Plain text or Jinja rendered in Home Assistant at execution. Plain text and rendered output: up to 3000 characters. Templates: up to 8000.</small></label>
+        <div className="field"><span>{isSatellite ? "AI context / prompt" : "AI prompt"}</span><TemplateEditor label={isSatellite ? "AI context / prompt" : "AI prompt"} value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>Plain text or Jinja. Ctrl+Space for suggestions. Plain text and rendered output: up to 3000 characters; templates: up to 8000.</small></div>
         {legacyStatus === "loading" && <p className="muted" role="status">Loading the previous saved prompt…</p>}
         {legacyStatus === "error" && <p className="error" role="alert">Unable to load the previous saved prompt. Cancel and try again.</p>}
         {legacySlug && legacyStatus === "ready" && <p className="muted">Saving copies the current template into this task. Future edits to the saved prompt will not affect this copy.</p>}
@@ -129,10 +130,10 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
         </div>}
         {kind === "state" && <>
           <label className="field">Event entity<select required value={eventEntity} onChange={e => setEventEntity(e.target.value)}>
-            <option value="">Select an approved entity</option>
-            {eventEntity && !(inventory.event_entities ?? []).includes(eventEntity) && <option value={eventEntity}>{eventEntity} (not approved)</option>}
+            <option value="">Select an Assist-exposed entity</option>
+            {eventEntity && !(inventory.event_entities ?? []).includes(eventEntity) && <option value={eventEntity}>{eventEntity} (not exposed)</option>}
             {(inventory.event_entities ?? []).map(id => <option value={id} key={id}>{id}</option>)}
-          </select><small>Approve event entities in Jarvis Settings.</small></label>
+          </select><small>Manage event entities in Home Assistant's Assist exposure settings.</small></label>
           <label className="field">Transition type<select value={eventFilter} onChange={e => setEventFilter(e.target.value)}>
             <option value="exact">Exact state</option><option value="numeric">Numeric threshold or range</option>
           </select></label>

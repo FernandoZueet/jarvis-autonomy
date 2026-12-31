@@ -1,5 +1,8 @@
 """Bounded feed configuration, article persistence and deduplication."""
+import os
 import time
+from datetime import datetime, time as midnight
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from uuid import uuid4
 
 from sqlalchemy import text
@@ -11,7 +14,7 @@ MAX_FEEDS = 50
 MAX_ARTICLES = 500  # Per-feed hard cap, including favorites.
 MAX_SEEN = 3000
 MIN_MANUAL_INTERVAL = 60
-FEED_FIELDS = ("id", "name", "url", "interval_minutes", "retention_days", "enabled", "mcp_enabled",
+FEED_FIELDS = ("id", "name", "url", "interval_minutes", "retention_days", "enabled", "mcp_enabled", "daily_cleanup", "daily_cleanup_timezone",
                "created_at", "updated_at", "last_polled_at", "next_poll_at", "last_error")
 ARTICLE_FIELDS = ("id", "feed_id", "title", "link", "summary", "published_at", "discovered_at", "read", "favorite")
 ARTICLE_SELECT = ",".join(f"a.{field}" for field in ARTICLE_FIELDS) + ", f.name AS feed_name"
@@ -21,9 +24,20 @@ def _feed_dict(row, *, mcp_only=False):
     result = {key: row[key] for key in FEED_FIELDS}
     result["enabled"] = bool(result["enabled"])
     result["mcp_enabled"] = bool(result["mcp_enabled"])
+    result["daily_cleanup"] = bool(result["daily_cleanup"])
     if mcp_only:
         result.pop("url")
     return result
+
+
+def daily_cutoff(now: int, timezone: str | None) -> int:
+    """Start of today's local collection day; compare UTC epoch timestamps."""
+    try:
+        zone = ZoneInfo(timezone or os.environ.get("TZ") or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = ZoneInfo("UTC")
+    date = datetime.fromtimestamp(now, zone).date()
+    return int(datetime.combine(date, midnight.min, tzinfo=zone).timestamp())
 
 
 def _article_dict(row):
@@ -51,8 +65,8 @@ class NewsStore:
 
     def _create_feed(self, conn, data: FeedInput, actor):
         now, key = int(time.time()), str(uuid4())
-        conn.execute(text("INSERT INTO news_feeds(id,name,url,interval_minutes,retention_days,enabled,mcp_enabled,owner_id,created_at,updated_at,next_poll_at) "
-                          "VALUES(:id,:name,:url,:interval_minutes,:retention_days,:enabled,:mcp_enabled,:actor,:now,:now,:next)"),
+        conn.execute(text("INSERT INTO news_feeds(id,name,url,interval_minutes,retention_days,daily_cleanup,daily_cleanup_timezone,enabled,mcp_enabled,owner_id,created_at,updated_at,next_poll_at) "
+                          "VALUES(:id,:name,:url,:interval_minutes,:retention_days,:daily_cleanup,:daily_cleanup_timezone,:enabled,:mcp_enabled,:actor,:now,:now,:next)"),
                      {**data.model_dump(), "id": key, "actor": actor, "now": now, "next": now if data.enabled else None})
         self._store._audit(conn, actor, "news.feed.create", key, "news_feed")
         return _feed_dict(self._get(conn, key))
@@ -95,7 +109,7 @@ class NewsStore:
                 else:
                     next_at = current["next_poll_at"]
             conn.execute(text("UPDATE news_feeds SET name=:name,url=:url,interval_minutes=:interval_minutes,retention_days=:retention_days,"
-                              "enabled=:enabled,mcp_enabled=:mcp_enabled,revision=revision+1,updated_at=:now,next_poll_at=:next,"
+                              "daily_cleanup=:daily_cleanup,daily_cleanup_timezone=:daily_cleanup_timezone,enabled=:enabled,mcp_enabled=:mcp_enabled,revision=revision+1,updated_at=:now,next_poll_at=:next,"
                               "last_error=CASE WHEN url!=:url THEN NULL ELSE last_error END WHERE id=:id"),
                          {**data.model_dump(), "id": feed_id, "now": now, "next": next_at})
             # A different source is a new logical feed; do not leak old articles
@@ -105,6 +119,8 @@ class NewsStore:
                 conn.execute(text("DELETE FROM news_seen WHERE feed_id=:id"), {"id": feed_id})
                 conn.execute(text("UPDATE news_feeds SET last_polled_at=NULL WHERE id=:id"), {"id": feed_id})
             self._prune(conn, feed_id, data.retention_days, now)
+            if data.daily_cleanup:
+                self._prune_daily(conn, feed_id, now, data.daily_cleanup_timezone)
             self._store._audit(conn, actor, "news.feed.update", feed_id, "news_feed")
             return _feed_dict(self._get(conn, feed_id))
 
@@ -139,6 +155,18 @@ class NewsStore:
                           "(SELECT id FROM news_articles WHERE feed_id=:id ORDER BY favorite DESC,discovered_at DESC,id DESC LIMIT :limit)"), args)
         conn.execute(text("DELETE FROM news_seen WHERE feed_id=:id AND fingerprint NOT IN "
                           "(SELECT fingerprint FROM news_seen WHERE feed_id=:id ORDER BY last_seen DESC,fingerprint DESC LIMIT :seen)"), args)
+
+    @staticmethod
+    def _prune_daily(conn, feed_id, now, timezone):
+        conn.execute(text("DELETE FROM news_articles WHERE feed_id=:id AND favorite=0 AND discovered_at<:cutoff"),
+                     {"id": feed_id, "cutoff": daily_cutoff(now, timezone)})
+
+    def prune_daily(self):
+        # Check enabled cleanup policies even if the feed is disabled, without network access.
+        with self._store._write() as conn:
+            now = int(time.time())
+            for feed in conn.execute(text("SELECT id,daily_cleanup_timezone FROM news_feeds WHERE daily_cleanup=1")).mappings():
+                self._prune_daily(conn, feed["id"], now, feed["daily_cleanup_timezone"])
 
     def prune_all(self):
         with self._store._write() as conn:
@@ -175,6 +203,8 @@ class NewsStore:
             conn.execute(text("UPDATE news_feeds SET last_polled_at=:now,next_poll_at=:next,last_error=:error WHERE id=:id"),
                          {"id": feed_id, "now": now, "next": now + current["interval_minutes"] * 60, "error": error})
             self._prune(conn, feed_id, current["retention_days"], now)
+            if current["daily_cleanup"]:
+                self._prune_daily(conn, feed_id, now, current["daily_cleanup_timezone"])
 
     @staticmethod
     def _get_article(conn, article_id, *, mcp_only=False):
@@ -221,3 +251,27 @@ class NewsStore:
             conn.execute(text(f"UPDATE news_articles SET {assignments} WHERE id=:id"), {**values, "id": article_id})
             self._store._audit(conn, actor, "news.article.update", article_id, "news_article")
             return self._get_article(conn, article_id)
+
+
+    def mark_article_read(self, article_id, actor, *, mcp_only=False):
+        """Explicit idempotent action. Authorization and mutation are atomic."""
+        with self._store._write() as conn:
+            article = self._get_article(conn, article_id, mcp_only=mcp_only)
+            if not article["read"]:
+                conn.execute(text("UPDATE news_articles SET read=1 WHERE id=:id"), {"id": article_id})
+                self._store._audit(conn, actor, "news.article.mark_read", article_id, "news_article")
+            return self._get_article(conn, article_id, mcp_only=mcp_only)
+
+    def delete_article(self, article_id, actor):
+        with self._store._write() as conn:
+            article = self._get_article(conn, article_id)
+            # Preserve/refresh the bounded fingerprint tombstone even for a long-lived favorite.
+            conn.execute(text("INSERT INTO news_seen(feed_id,fingerprint,last_seen) "
+                              "SELECT feed_id,fingerprint,:now FROM news_articles WHERE id=:id "
+                              "ON CONFLICT(feed_id,fingerprint) DO UPDATE SET last_seen=excluded.last_seen"),
+                         {"id": article_id, "now": int(time.time())})
+            conn.execute(text("DELETE FROM news_articles WHERE id=:id"), {"id": article_id})
+            conn.execute(text("DELETE FROM news_seen WHERE feed_id=:id AND fingerprint NOT IN "
+                              "(SELECT fingerprint FROM news_seen WHERE feed_id=:id ORDER BY last_seen DESC,fingerprint DESC LIMIT :seen)"),
+                         {"id": article["feed_id"], "seen": MAX_SEEN})
+            self._store._audit(conn, actor, "news.article.delete", article_id, "news_article")

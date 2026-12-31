@@ -1,4 +1,6 @@
 """Feed and article input validation."""
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from pydantic import Field, field_validator, model_validator
 
 from ..tasks.models import Model
@@ -10,8 +12,20 @@ class FeedInput(Model):
     url: str = Field(min_length=1, max_length=2048)
     interval_minutes: int = Field(default=30, ge=5, le=1440, strict=True)
     retention_days: int = Field(default=30, ge=1, le=90, strict=True)
+    daily_cleanup: bool = Field(default=False, strict=True)
+    daily_cleanup_timezone: str | None = Field(default=None, max_length=100)
     enabled: bool = Field(default=True, strict=True)
     mcp_enabled: bool = Field(default=False, strict=True)
+
+    @field_validator("daily_cleanup_timezone")
+    @classmethod
+    def validate_timezone(cls, value):
+        if value is not None:
+            try:
+                ZoneInfo(value)
+            except (ZoneInfoNotFoundError, ValueError) as exc:
+                raise ValueError("Unknown IANA timezone") from exc
+        return value
 
     @field_validator("name")
     @classmethod

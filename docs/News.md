@@ -9,8 +9,16 @@ minute after the previous completed poll.
 
 - Up to 50 feeds, with intervals from 5 to 1,440 minutes.
 - Retention from 1 to 90 days (based on the first time an article was saved).
+- Optional per-feed **Delete prior-day articles at midnight** removes
+  non-favorite articles collected before the current local day. It is off
+  by default and applies even to disabled feeds. Cleanup runs on startup,
+  when enabled or settings change, and approximately once a minute; a poll
+  spanning midnight keeps articles first saved on the new day. Supply the
+  Home Assistant IANA timezone (e.g. `America/Sao_Paulo`) or leave blank to
+  use the app's `TZ` runtime setting (UTC fallback). Calendar dates, not
+  elapsed 24-hour periods, are used across DST transitions.
 - Up to 500 articles and 3,000 recent deduplication fingerprints per feed.
-- Read/unread status, favorites, feed filter, literal title/summary search and
+- Read/unread status, individual article deletion, favorites, feed filter, literal title/summary search and
   paged browsing. Favorites survive age-based retention; the hard storage cap
   still applies, with favorites prioritized.
 - Editing a feed's URL removes its old articles and deduplication cache.
@@ -18,7 +26,9 @@ minute after the previous completed poll.
   but remain searchable and subject to retention.
 - Duplicate GUIDs or article links update existing metadata without resetting
   read or favorite flags. Expired articles are not reinserted while their
-  recent fingerprint remains retained.
+  recent fingerprint remains retained. Manual article deletion also retains
+  its bounded fingerprint. Once evicted from the 3,000-item deduplication
+  cache, an old item still published by the source may reappear.
 
 ## OPML import and export
 
@@ -37,10 +47,11 @@ status/favorites. Remote feed content is treated as untrusted source material;
 it is never interpreted as template source or executed as a command.
 
 Feeds are private to the app by default. Enable **Share articles from this
-feed with MCP** explicitly, then enable the News MCP module and individual
-read tools. The MCP News module exposes only the enabled read-only tools:
-`news_list_feeds`, `news_search`, and `news_get_article`. Feed URLs are
-omitted from MCP feed metadata. MCP cannot register feed URLs or modify feed
+feed with MCP** explicitly, then enable the News MCP module and individual tools. Read-only discovery and retrieval tools are
+`news_list_feeds`, `news_search`, and `news_get_article`. The optional
+`news_mark_read` action marks a shared article as read by `article_id`; it is
+independently disabled by default and does not expose delete/favorite actions. Feed URLs are
+omitted from MCP feed metadata. MCP cannot register feed URLs, delete saved articles or modify feed
 settings. Article summaries are those provided by the feed, reduced to plain
 text; the app does not scrape article websites.
 
@@ -71,3 +82,5 @@ the actions it may perform.
 This release supports well-formed RSS and Atom XML only; proprietary feed
 formats, authenticated feeds, automatic redirects, and
 full-article scraping are not implemented.
+
+When enabling daily cleanup in the panel, the browser timezone is suggested. You may override it to match the Home Assistant timezone or leave it blank to use the app timezone (UTC fallback).

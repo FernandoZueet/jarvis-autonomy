@@ -5,9 +5,10 @@ from ipaddress import ip_address
 from sqlalchemy import text
 from starlette.routing import Route
 from hmac import compare_digest
+from secrets import token_urlsafe
 
 from fastapi import FastAPI, Request, Response, Depends, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .database import initialize_database, make_engine
@@ -35,7 +36,7 @@ from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
 from .mcp_tools.discovery import publish_discovery, publish_native_discovery, supervisor_available
 
-VERSION = "0.11.3"
+VERSION = "0.12.0"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
 NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/prompt-entities", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
 
@@ -186,7 +187,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
         # Ingress embeds this page in the authenticated Home Assistant frontend.
-        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
+        style_src = "'self'"
+        if nonce := getattr(request.state, "editor_style_nonce", None):
+            style_src += f" 'nonce-{nonce}'"
+        response.headers["Content-Security-Policy"] = f"default-src 'self'; script-src 'self'; style-src {style_src}; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
         return response
 
     @app.get("/api/v1/health")
@@ -246,7 +250,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put("/api/v1/bridge/dispatch/targets", status_code=204)
     async def update_targets(request: Request):
         import time
-        inventory = await read_json(request, TargetInventory)
+        inventory = await read_json(request, TargetInventory, max_body=500_000)
         async with app.state.settings_lock:
             revision, settings = await to_thread(app.state.settings_store.read)
             if revision:
@@ -255,7 +259,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "default_agent": settings.conversation_agent if inventory.default_agent == settings.conversation_agent else None,
                     "default_ai_task": settings.ai_task_entity if inventory.default_ai_task == settings.ai_task_entity else None,
                     "targets": [target for target in inventory.targets if target in approved],
-                    "event_entities": [entity for entity in inventory.event_entities if entity in settings.allowed_event_entities],
                 })
             app.state.target_inventory = (time.monotonic(), inventory)
             app.state.render_dispatch.mark_available(inventory.templates_enabled)
@@ -274,6 +277,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Response(status_code=204)
 
     if config.static_dir.is_dir():
+        index = config.static_dir / "index.html"
+        if index.is_file():
+            panel_html = index.read_text(encoding="utf-8")
+
+            @app.get("/", include_in_schema=False)
+            @app.get("/index.html", include_in_schema=False)
+            async def panel_index(request: Request):
+                # CodeMirror injects generated styles; authorize only those styles
+                # with a per-document nonce, never relax script-src or unsafe-inline.
+                nonce = token_urlsafe(24)
+                request.state.editor_style_nonce = nonce
+                return HTMLResponse(panel_html.replace(
+                    '<meta name="jarvis-editor-nonce" content="">',
+                    f'<meta name="jarvis-editor-nonce" content="{nonce}">', 1))
+
         app.mount("/", StaticFiles(directory=config.static_dir, html=True), name="panel")
 
     return app

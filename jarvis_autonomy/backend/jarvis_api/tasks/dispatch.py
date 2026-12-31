@@ -33,7 +33,7 @@ class TargetInventory(Model):
     default_agent: str | None = Field(default=None, pattern=r"^conversation\.[a-z0-9_]{1,100}$")
     targets: list[str] = Field(default_factory=list, max_length=102)
     default_ai_task: str | None = Field(default=None, pattern=r"^ai_task\.[a-z0-9_]{1,100}$")
-    event_entities: list[str] = Field(default_factory=list, max_length=100)
+    event_entities: list[str] = Field(default_factory=list, max_length=3000)
     templates_enabled: bool = False
 
     @model_validator(mode="after")

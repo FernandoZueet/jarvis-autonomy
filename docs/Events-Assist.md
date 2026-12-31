@@ -1,6 +1,6 @@
 # Home Assistant events, AI Task and sensor controls
 
-Jarvis can run a task after an approved Home Assistant entity transitions
+Jarvis can run a task after a Home Assistant entity exposed to Assist transitions
 between exact states or crosses a numeric threshold, as an alternative to one-time, interval, and cron schedules.
 The application remains the single scheduler; the Home Assistant integration
 forwards only selected live state transitions.
@@ -9,8 +9,11 @@ forwards only selected live state transitions.
 
 Open Settings in the Jarvis Autonomy app.
 
-- **Allowed event entities:** choose only the HA entities whose state changes
-  may be forwarded to the app. No entity is approved by default.
+- **State change entities:** use Home Assistant **Settings > Voice assistants >
+  Expose** to manage which entities are exposed to Assist. Jarvis reads this
+  permission ([HA exposure settings](https://www.home-assistant.io/voice_control/voice_remote_expose_devices/));
+  there is no separate Jarvis event allowlist. The task editor and
+  event tools list only those entities. HA default exposure policies apply.
 - **Default AI Task entity:** choose an optional approved `ai_task.*` entity
   for text generation.
 - **Allowed targets:** approve specific conversation agents, Assist satellites
@@ -25,7 +28,7 @@ Enabling a scheduler action does not grant access to arbitrary HA services.
 ## State-change task
 
 Create a task in the Tasks tab and select **Home Assistant state change**.
-Choose an approved entity, fill in a previous (`from_state`) or new
+Choose an entity exposed to Assist, fill in a previous (`from_state`) or new
 (`to_state`) exact state, or both, and configure a cooldown in seconds
 (minimum 60, maximum 86400). An empty field matches any state on that side;
 at least one side must be specified. Actual state changes are required;
@@ -61,14 +64,17 @@ pending occurrence; repeated transitions while pending or running coalesce
 and are not replayed. Pending live transitions are discarded on app restart,
 and transitions delayed more than 60 seconds in the scheduler are skipped.
 The HA sender drops events older than 30 seconds and has a fixed-size queue
-of 100 transitions; a full queue drops incoming events. No background
-polling of individual entities is performed.
+of 100 transitions; a full queue drops incoming events. No background polling of individual entity states is performed. The integration
+subscribes only to entities referenced by enabled tasks that are currently
+exposed to Assist; its task subscription list refreshes on the settings
+heartbeat. Removing Assist exposure stops forwarding and dispatch immediately;
+the existing task is retained and resumes after exposure is restored.
 
 Events are state-only: entity ID, previous state, new state, and timestamp.
 Attributes are not sent. State values are matched but are not automatically
 inserted into AI prompts. Use inline Jinja or a saved prompt to read the current HA
 state at execution time. This avoids passing untrusted event text to the AI
-as instructions. The event entity must also remain approved when a prompt is
+as instructions. The event entity must also remain exposed to Assist when a prompt is
 dispatched. External event buses, arbitrary event types, and historical replay are not implemented.
 
 ## AI Task generation

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 import time
 
@@ -21,6 +21,11 @@ class EventAndAITaskTests(IsolatedAsyncioTestCase):
         self.hass.states.async_set("ai_task.approved", "unknown")
         self.hass.states.async_set("ai_task.private", "unknown")
         self.calls = []
+        self.hass.states.async_set("binary_sensor.door", "off")
+        mocked = patch("custom_components.jarvis_autonomy.dispatch.async_should_expose",
+                       side_effect=lambda _hass, assistant, entity: assistant == "conversation" and entity == "binary_sensor.door")
+        mocked.start()
+        self.addCleanup(mocked.stop)
 
         async def generate(call):
             self.calls.append(dict(call.data))
@@ -52,6 +57,7 @@ class EventAndAITaskTests(IsolatedAsyncioTestCase):
 
     async def test_event_queue_drops_unapproved_and_attribute_changes(self):
         worker = PromptWorker(self.hass, AsyncMock(), None, event_entities=["binary_sensor.door"])
+        worker.watched_event_entities = {"binary_sensor.door"}
         forwarder = EventForwarder(worker)
         def publish(entity, old, new):
             forwarder.async_state_changed(Event("state_changed", data={

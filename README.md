@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Integrated autonomy development — 0.11.3.** This is not a production release or a validated HACS listing.
+**Status: Integrated autonomy development — 0.12.0.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -46,7 +46,7 @@ commit messages and release notes are maintained in English.
   exposure, MCP-owned task isolation and opt-in prompt execution.
   See [MCP Tools](docs/MCP-Tools.md).
 
-Named Jinja prompts support CRUD, revision history, preview via Home Assistant,
+Named Jinja prompts support CRUD, revision history, rendering via Home Assistant,
 optional MCP exposure and a task source by slug. See [Prompts](docs/Prompts.md).
 Version 0.9.0 adds persistent [Memory](docs/Memory.md), [News feeds](docs/News.md),
 [Home Assistant events and AI Task](docs/Events-Assist.md), native sensors and
@@ -55,6 +55,8 @@ SQLite database, a React panel and independently gated MCP tools. Update both
 components together. No arbitrary service dispatch or separate login is exposed. See [Native Tasks](docs/Native-Tasks.md).
 
 Version 0.10.0 adds automatic Supervisor discovery, a dedicated [Settings](docs/Settings.md) page, synchronized native selects, read-only aggregate sensors, inline Jinja tasks and an in-app help guide. Saved prompt default variables are no longer used.
+
+Version 0.12.0 uses Assist exposure for event authorization, monitors only entities used by enabled tasks, adds daily news cleanup and article deletion/read actions, and provides a shared Jinja CodeMirror editor with entity autocomplete. MCP-created memories are shared automatically.
 
 ## Documentation
 

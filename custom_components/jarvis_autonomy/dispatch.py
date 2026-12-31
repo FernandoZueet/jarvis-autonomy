@@ -8,6 +8,7 @@ import time
 from uuid import UUID
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.const import STATE_UNAVAILABLE, ATTR_SUPPORTED_FEATURES
 
@@ -55,7 +56,6 @@ class PromptWorker:
             "ai_task_entity": default_ai_task if valid_ai_task(default_ai_task) else None,
             "block_sensor": block_sensor if valid_block_sensor(block_sensor) else None,
             "allowed_targets": sorted({target for target in allowed_targets if valid_target(target)})[:100],
-            "allowed_event_entities": sorted({entity for entity in event_entities if valid_event_entity(entity)})[:100],
         }
         # Do not authorize anything from stale entry options before server initialization.
         self.agent = None if managed_settings else self._legacy_settings["conversation_agent"]
@@ -64,7 +64,11 @@ class PromptWorker:
         self.allow_templates = allow_templates
         self.allowed = set() if managed_settings else set(self._legacy_settings["allowed_targets"])
         self.allowed.update(target for target in (self.agent, self.default_ai_task) if target)
-        self.event_entities = set() if managed_settings else set(self._legacy_settings["allowed_event_entities"])
+        # Legacy configuration lists never grant access to event state.
+        self.event_entities: set[str] = set()
+        self.watched_event_entities: set[str] = set()
+        self._exposure_dirty = True
+        self._exposure_refreshed_at = float("-inf")
         self._targets_dirty = True
         self._last_target_publish = float("-inf")
 
@@ -94,6 +98,8 @@ class PromptWorker:
             self.agent = self.default_ai_task = self.block_sensor = None
             self.allowed = set()
             self.event_entities = set()
+            self.watched_event_entities = set()
+            self._exposure_dirty = True
             self._targets_dirty = True
             async_dispatcher_send(self.hass, SIGNAL_SETTINGS_UPDATED)
 
@@ -107,21 +113,19 @@ class PromptWorker:
                                ("block_sensor", valid_block_sensor)):
             if key not in value or (value[key] is not None and not validator(value[key])):
                 raise BridgeError("Invalid bridge settings.")
-        for key, validator in (("allowed_targets", valid_target), ("allowed_event_entities", valid_event_entity)):
-            items = value.get(key)
-            if not isinstance(items, list) or len(items) > 100 or any(not validator(item) for item in items):
-                raise BridgeError("Invalid bridge settings.")
+        items = value.get("allowed_targets")
+        if not isinstance(items, list) or len(items) > 100 or any(not valid_target(item) for item in items):
+            raise BridgeError("Invalid bridge settings.")
         allowed = set(value["allowed_targets"])
         agent, ai_task, block = value["conversation_agent"], value["ai_task_entity"], value["block_sensor"]
         allowed.update(target for target in (agent, ai_task) if target)
-        events = set(value["allowed_event_entities"])
         changed = (not self.settings_available or self._revision != value["revision"]
-                   or (self.agent, self.default_ai_task, self.block_sensor, self.allowed, self.event_entities)
-                   != (agent, ai_task, block, allowed, events))
+                   or (self.agent, self.default_ai_task, self.block_sensor, self.allowed)
+                   != (agent, ai_task, block, allowed))
         self._settings_synced_at = time.monotonic()
         self._revision = value["revision"]
         self.agent, self.default_ai_task, self.block_sensor = agent, ai_task, block
-        self.allowed, self.event_entities = allowed, events
+        self.allowed = allowed
         self.allow_templates = True
         if changed:
             self._targets_dirty = True
@@ -135,11 +139,54 @@ class PromptWorker:
                 if isinstance(value, dict) and value.get("configured") is False:
                     value = await self.client.async_request("PUT", "settings", self._legacy_settings)
                 self._apply_settings(value)
+                await self._async_sync_event_entities()
                 if self._targets_dirty:
                     await self._async_publish_targets()
             except BridgeError:
                 self._invalidate_settings()
                 raise
+
+    @callback
+    def async_event_authorized(self, entity_id: str) -> bool:
+        """Check the current Assist exposure for every event use; fail closed."""
+        if not valid_event_entity(entity_id) or self.hass.states.get(entity_id) is None:
+            return False
+        try:
+            return async_should_expose(self.hass, "conversation", entity_id) is True
+        except (KeyError, AttributeError):
+            # Home Assistant exposure storage may not yet exist during startup.
+            return False
+
+    @callback
+    def async_exposure_changed(self) -> None:
+        """Revoke local permissions immediately; refresh inventory on heartbeat."""
+        self._exposure_dirty = True
+        self.event_entities = {entity for entity in self.event_entities if self.async_event_authorized(entity)}
+        self.watched_event_entities &= self.event_entities
+        self._targets_dirty = True
+        async_dispatcher_send(self.hass, SIGNAL_SETTINGS_UPDATED)
+
+    async def _async_sync_event_entities(self) -> None:
+        """Publish exposed IDs and subscribe only to enabled task dependencies."""
+        if self._exposure_dirty or time.monotonic() - self._exposure_refreshed_at >= 60:
+            exposed = sorted(state.entity_id for state in self.hass.states.async_all()
+                             if self.async_event_authorized(state.entity_id))[:3000]
+            if set(exposed) != self.event_entities:
+                self.event_entities = set(exposed)
+                self._targets_dirty = True
+            self._exposure_dirty = False
+            self._exposure_refreshed_at = time.monotonic()
+        value = await self.client.async_request("GET", "tasks/event-entities")
+        if not isinstance(value, dict) or not isinstance(value.get("entity_ids"), list):
+            raise BridgeError("Invalid event subscription inventory.")
+        ids = value["entity_ids"]
+        if len(ids) > 3000 or any(not valid_event_entity(item) for item in ids):
+            raise BridgeError("Invalid event subscription inventory.")
+        watched = {entity for entity in ids if entity in self.event_entities
+                   and self.async_event_authorized(entity)}
+        if watched != self.watched_event_entities:
+            self.watched_event_entities = watched
+            async_dispatcher_send(self.hass, SIGNAL_SETTINGS_UPDATED)
 
     async def async_update_settings(self, changes: dict) -> None:
         """Persist a HA select change and consume the server's resulting revision."""
@@ -194,7 +241,7 @@ class PromptWorker:
             raise BridgeError("Invalid dispatch identifier.") from exc
         prompt, deadline = job.get("prompt"), job.get("expires_at")
         target = (self.default_ai_task if job.get("use_default_ai_task") is True else job.get("target") or self.agent)
-        approved_event = not job.get("event_entity") or job["event_entity"] in self.event_entities
+        approved_event = not job.get("event_entity") or self.async_event_authorized(job["event_entity"])
         result = {"ok": False}
         state = self.hass.states.get(target) if valid_target(target) else None
         if (self.settings_available and approved_event and job.get("template") is not None and state is not None and target in self.allowed
@@ -216,7 +263,7 @@ class PromptWorker:
         current_target = (self.default_ai_task if job.get("use_default_ai_task") is True else job.get("target") or self.agent)
         state = self.hass.states.get(target) if valid_target(target) else None
         if (self.settings_available and target == current_target and approved_event
-                and (not job.get("event_entity") or job["event_entity"] in self.event_entities)
+                and (not job.get("event_entity") or self.async_event_authorized(job["event_entity"]))
                 and state is not None and target in self.allowed and state.state != STATE_UNAVAILABLE
                 and isinstance(prompt, str) and 0 < len(prompt.strip()) <= 3000
                 and type(deadline) is int and 1 < deadline - time.time() <= 60):

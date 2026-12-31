@@ -34,6 +34,20 @@ npm ci
 npm run build
 ```
 
+## Template editor
+
+The Tasks and Prompts forms lazily load the same CodeMirror/Jinja packages
+used as the basis of Home Assistant's editor. Entity IDs and display names
+come from the existing authenticated metadata catalog, not from browser
+access to Home Assistant or direct tokens. The panel sends no entity states
+to the editor. A fresh per-document CSP nonce authorizes generated editor
+styles without allowing arbitrary inline scripts or styles.
+
+For a browser smoke test, open a new prompt after publishing the HA entity
+catalog, type `{{ states('sensor.` or press Ctrl+Space, choose an entity,
+complete the template, save and reopen it. Check the developer console for
+CSP errors. Also test editing an existing task and restoring a revision.
+
 ## Home Assistant packaging
 
 The app metadata and a two-stage Dockerfile are included for local testing;

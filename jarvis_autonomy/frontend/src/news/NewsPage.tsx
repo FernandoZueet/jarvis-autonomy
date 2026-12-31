@@ -5,7 +5,7 @@ import { dateLabel } from "../tasks/types";
 
 type FeedInput = {
   name: string; url: string; interval_minutes: number; retention_days: number;
-  enabled: boolean; mcp_enabled: boolean;
+  enabled: boolean; mcp_enabled: boolean; daily_cleanup: boolean; daily_cleanup_timezone: string | null;
 };
 type Feed = FeedInput & {
   id: string; last_polled_at: number | null; next_poll_at: number | null;
@@ -19,14 +19,15 @@ type Article = {
 type Draft = FeedInput & { id?: string };
 const emptyDraft = (): Draft => ({
   name: "", url: "", interval_minutes: 30, retention_days: 30,
-  enabled: true, mcp_enabled: false,
+  enabled: true, mcp_enabled: false, daily_cleanup: false, daily_cleanup_timezone: null,
 });
 const feedPath = (id: string) => "news/feeds/" + encodeURIComponent(id);
 const articlePath = (id: string) => "news/articles/" + encodeURIComponent(id);
 const PAGE_SIZE = 20;
 function feedInput(item: FeedInput): FeedInput {
   return {name:item.name,url:item.url,interval_minutes:item.interval_minutes,
-    retention_days:item.retention_days,enabled:item.enabled,mcp_enabled:item.mcp_enabled};
+    retention_days:item.retention_days,enabled:item.enabled,mcp_enabled:item.mcp_enabled,
+    daily_cleanup:item.daily_cleanup,daily_cleanup_timezone:item.daily_cleanup_timezone};
 }
 
 export function NewsPage() {
@@ -36,6 +37,7 @@ export function NewsPage() {
   const [opml, setOpml] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [deleting, setDeleting] = useState<Feed | null>(null);
+  const [deletingArticle, setDeletingArticle] = useState<Article | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedLoading, setFeedLoading] = useState(true);
   const [articleLoading, setArticleLoading] = useState(true);
@@ -148,6 +150,8 @@ export function NewsPage() {
             <label className="field">Refresh interval (minutes)<input type="number" min={5} max={1440} required value={draft.interval_minutes} onChange={e => field("interval_minutes", Number(e.target.value))}/></label>
             <label className="field">Retention (days)<input type="number" min={1} max={90} required value={draft.retention_days} onChange={e => field("retention_days", Number(e.target.value))}/></label>
           </div>
+          <label className="prompt-check"><input type="checkbox" checked={draft.daily_cleanup} onChange={e => {const enabled = e.target.checked; setDraft(current => current ? {...current, daily_cleanup: enabled, daily_cleanup_timezone: enabled && current.daily_cleanup_timezone === null ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" : current.daily_cleanup_timezone} : null);}}/> Delete prior-day articles at midnight (keep favorites)</label>
+          {draft.daily_cleanup && <label className="field">Cleanup timezone (IANA)<input maxLength={100} placeholder="Use app timezone" value={draft.daily_cleanup_timezone ?? ""} onChange={e => field("daily_cleanup_timezone",e.target.value.trim() || null)}/><small>Leave blank to use the app timezone (UTC if unavailable), or specify your Home Assistant timezone, e.g. {Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo"}. Daily cleanup removes older collection dates, including on disabled feeds.</small></label>}
           <label className="prompt-check"><input type="checkbox" checked={draft.enabled} onChange={e => field("enabled",e.target.checked)}/> Enable scheduled polling</label>
           <label className="prompt-check"><input type="checkbox" checked={draft.mcp_enabled} onChange={e => field("mcp_enabled",e.target.checked)}/> Share articles from this feed with MCP</label>
           <div className="actions"><button type="button" onClick={() => setDraft(null)}>Cancel</button><button type="submit" className="primary">Save feed</button></div>
@@ -167,7 +171,7 @@ export function NewsPage() {
       {feedLoading ? <p className="empty">Loading feeds…</p> : !feeds.length ? <p className="empty">No feeds registered.</p> :
       <div className="table-wrap"><table><thead><tr><th>Feed</th><th>Status</th><th>Next poll</th><th>Actions</th></tr></thead><tbody>
         {feeds.map(feed => <tr key={feed.id}>
-          <td><strong>{feed.name}</strong><span className="schedule" style={{overflowWrap:"anywhere"}}>{feed.url}</span><p className="muted">{feed.interval_minutes} min · {feed.retention_days} day retention · MCP {feed.mcp_enabled ? "shared" : "private"}</p></td>
+          <td><strong>{feed.name}</strong><span className="schedule" style={{overflowWrap:"anywhere"}}>{feed.url}</span><p className="muted">{feed.interval_minutes} min · {feed.retention_days} day retention{feed.daily_cleanup ? " · Daily cleanup" : ""} · MCP {feed.mcp_enabled ? "shared" : "private"}</p></td>
           <td>{feed.enabled ? "Enabled" : "Disabled"}<span className="schedule">Last poll: {dateLabel(feed.last_polled_at)}</span>{feed.last_error && <p className="muted" role="status">{feed.last_error}</p>}</td>
           <td>{dateLabel(feed.next_poll_at)}</td>
           <td><div className="row-actions">
@@ -196,13 +200,23 @@ export function NewsPage() {
         <label className="prompt-check"><input type="checkbox" checked={favorites} onChange={e => {setFavorites(e.target.checked);setPage(0);}}/> Favorites only</label>
         <div className="actions"><button type="submit" disabled={articleLoading}>Search</button></div>
       </form>
+      {deletingArticle && <section className="panel confirm" role="alert">
+        <h3>Delete {deletingArticle.title}?</h3><p>This removes the saved article, even if it is a favorite.</p>
+        <div className="actions"><button disabled={busy} onClick={() => setDeletingArticle(null)}>Cancel</button><button className="danger" disabled={busy} onClick={() => void action(async () => {
+          await api<void>(articlePath(deletingArticle.id), {method:"DELETE"});
+          setDeletingArticle(null); setNotice("Article deleted.");
+          if (articles.length === 1 && page > 0) setPage(n => n - 1);
+          reload();
+        })}>Delete article</button></div>
+      </section>}
       {articleLoading ? <p className="empty">Loading articles…</p> : !articles.length ? <p className="empty">No matching articles.</p> :
         articles.map(item => <section className="mcp-tool" key={item.id}>
           <div><h3>{item.title}</h3><p className="muted">{item.feed_name} · {dateLabel(item.published_at ?? item.discovered_at)} · {item.read ? "Read" : "Unread"}</p>
             <p>{item.summary}</p>{item.link && <a href={item.link} target="_blank" rel="noopener noreferrer">Open source article</a>}
           </div>
           <div className="row-actions"><button disabled={busy} onClick={() => setFlag(item,"read")}>{item.read ? "Mark unread" : "Mark read"}</button>
-            <button disabled={busy} onClick={() => setFlag(item,"favorite")}>{item.favorite ? "Unfavorite" : "Favorite"}</button></div>
+            <button disabled={busy} onClick={() => setFlag(item,"favorite")}>{item.favorite ? "Unfavorite" : "Favorite"}</button>
+            <button disabled={busy} className="text-danger" onClick={() => setDeletingArticle(item)}>Delete</button></div>
         </section>)}
       <div className="actions">
         <button disabled={articleLoading || page === 0} onClick={() => setPage(n => n-1)}>Previous</button>

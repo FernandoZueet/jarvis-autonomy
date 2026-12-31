@@ -94,3 +94,5 @@ the current approved destination/entity IDs, not HA state history. MCP may
 create approved state-transition tasks with exact states or `above`/`below`
 numeric crossing thresholds; it cannot emit HA state events. The configured
 daily AI dispatch cap applies to every real scheduled or manual dispatch.
+
+The News module also exposes `news_mark_read` to mark an article from a shared feed as read by ID. It is independently switchable and does not delete articles. MCP-created memories are shared automatically. State-trigger entities come from Home Assistant Assist exposure, with no separate Jarvis allowlist.

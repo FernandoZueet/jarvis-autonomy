@@ -66,6 +66,12 @@ async def update_article(article_id: UUID, request: Request, actor: Actor):
                            await read_json(request, ArticleFlags), actor.id)
 
 
+@router.delete("/articles/{article_id}", status_code=204)
+async def delete_article(article_id: UUID, request: Request, actor: Actor):
+    await to_thread(request.app.state.news.store.delete_article, str(article_id), actor.id)
+    return Response(status_code=204)
+
+
 @router.get("/export")
 async def export_feeds(request: Request, _actor: Actor):
     feeds = await to_thread(request.app.state.news.store.list_feeds)

@@ -127,7 +127,7 @@ protection, API validation, audit, manual runs and automatic test executions.
 
 ## State and numeric events (0.9.0)
 
-The state schedule can queue a task when an explicitly approved entity changes
+The state schedule can queue a task when an entity exposed to Home Assistant Assist changes
 to/from an exact state, or crosses into an exclusive numeric range. One pending
 occurrence per task, a durable cooldown and bounded forwarding avoid backlog
 replay. See [Events and Assist](Events-Assist.md).

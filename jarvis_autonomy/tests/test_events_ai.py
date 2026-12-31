@@ -91,6 +91,20 @@ def test_event_endpoint_is_native_only_and_approved(tmp_path):
         task = client.post("/api/v1/tasks", headers=panel, json=definition)
         assert task.status_code == 201
         assert task.json()["definition"]["payload"]["use_default_ai_task"] is True
+        watch = "/api/v1/bridge/tasks/event-entities"
+        assert client.get("/api/v1/tasks/event-entities", headers=panel).status_code == 403
+        assert client.get(watch, headers=headers).json() == {"entity_ids": []}
+        enable = "/api/v1/tasks/" + task.json()["id"] + "/enabled"
+        assert client.patch(enable, headers=panel, json={"enabled": True}).status_code == 200
+        assert client.get(watch, headers=headers).json() == {"entity_ids": [ENTITY]}
+        # Revocation leaves the task intact but rejects events and new tasks.
+        assert client.put("/api/v1/bridge/dispatch/targets", headers=headers,
+                          json={"event_entities": []}).status_code == 204
+        assert client.post(path, headers=headers, json=payload).status_code == 403
+        assert client.post("/api/v1/tasks", headers=panel, json=definition).status_code == 409
+        assert client.get("/api/v1/tasks/" + task.json()["id"], headers=panel).json()["enabled"]
+        assert client.patch(enable, headers=panel, json={"enabled": False}).status_code == 200
+        assert client.get(watch, headers=headers).json() == {"entity_ids": []}
 
 
 def test_ai_task_dispatch_keeps_default_and_event_entity():

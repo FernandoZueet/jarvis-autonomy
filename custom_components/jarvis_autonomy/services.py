@@ -154,10 +154,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         vol.Required("url"): vol.All(cv.string, vol.Length(min=1, max=2048)),
         vol.Optional("interval_minutes"): vol.All(int, vol.Range(min=5, max=1440)),
         vol.Optional("retention_days"): vol.All(int, vol.Range(min=1, max=90)),
+        vol.Optional("daily_cleanup"): cv.boolean,
+        vol.Optional("daily_cleanup_timezone"): vol.Any(None, vol.All(cv.string, vol.Length(min=1, max=100))),
         vol.Optional("enabled"): cv.boolean,
         vol.Optional("mcp_enabled"): cv.boolean,
     }
-    feed_keys = ("name", "url", "interval_minutes", "retention_days", "enabled", "mcp_enabled")
+    feed_keys = ("name", "url", "interval_minutes", "retention_days", "daily_cleanup", "daily_cleanup_timezone", "enabled", "mcp_enabled")
     optional = SupportsResponse.OPTIONAL
     only = SupportsResponse.ONLY
     none = SupportsResponse.NONE

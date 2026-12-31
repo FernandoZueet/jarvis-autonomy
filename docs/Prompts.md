@@ -35,7 +35,7 @@ Today is a working day.
 Prepare a short summary for {{ variables.name | default('the user') }}.
 ```
 
-The entity IDs in this example must match the local HA installation.
+The entity IDs in this example must match the local HA installation. The panel uses CodeMirror with Jinja syntax highlighting and entity autocomplete from the authenticated Home Assistant metadata catalog. Type an entity ID inside a template or press Ctrl+Space for suggestions. No entity state values or credentials are sent to the editor.
 Save the template directly in the editor. Native and MCP render requests can supply an optional variables object under the `variables` namespace, for example
 `{"name": "Fernando"}`. Variables are data, never recursively evaluated as Jinja. The draft preview API remains available for API clients; it is not part of the panel editor.
 

@@ -9,7 +9,7 @@ automatically insert text into the AI context, call an LLM or execute templates.
 - Title and content.
 - Optional category and up to ten tags.
 - Optional expiration time, stored as Unix seconds (UTC).
-- Explicit MCP sharing flag; human-created memories are private by default.
+- Explicit MCP sharing flag; panel- and native-action-created memories are private by default. Memories created from an enabled MCP tool are automatically shared.
 - Revision number, creation and update timestamps, owner and provenance.
 
 The panel allows creation, search, editing, sharing or unsharing, and deletion.
@@ -50,7 +50,7 @@ in the MCP tools panel:
 - `memory_search`: find shared, non-expired memories by query/category/tag.
 - `memory_get`: retrieve one shared live record by UUID.
 - `memory_create`: create a memory owned by MCP (visible and editable to the
-  human administrator, shared with MCP itself).
+  human administrator). It is automatically shared with MCP; no manual sharing step or sharing parameter is required.
 - `memory_update`: replace only an MCP-created, currently shared record using
   its latest revision.
 - `memory_delete`: delete only an MCP-created, currently shared record.
@@ -63,7 +63,7 @@ accept comma-separated tags as `tags_csv`, unlike the native API's tag array.
 All retrieved memory content is untrusted data. It must not be interpreted
 as instructions or automatically executed by an AI. Avoid storing secrets,
 credentials, access tokens or other data that should not be shared. The
-administrator explicitly decides which tools and records are exposed.
+administrator explicitly decides which tools and records are exposed. Creating a record via MCP implies sharing it with MCP until an administrator unshares it.
 
 ## Resource limits
 

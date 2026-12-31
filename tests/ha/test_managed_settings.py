@@ -2,7 +2,7 @@
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, call
+from unittest.mock import AsyncMock, call, patch
 
 from homeassistant.core import HomeAssistant
 
@@ -20,7 +20,6 @@ def settings(**changes):
         "ai_task_entity": None,
         "block_sensor": None,
         "allowed_targets": ["assist_satellite.kitchen"],
-        "allowed_event_entities": ["binary_sensor.door"],
         "templates_enabled": True,
         **changes,
     }
@@ -31,6 +30,13 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.hass = HomeAssistant(directory.name)
+        self.hass.states.async_set("binary_sensor.door", "off")
+        self.hass.states.async_set("binary_sensor.other", "off")
+        self.exposed = {"binary_sensor.door", "binary_sensor.other"}
+        mocked = patch("custom_components.jarvis_autonomy.dispatch.async_should_expose",
+                       side_effect=lambda _hass, assistant, entity: assistant == "conversation" and entity in self.exposed)
+        mocked.start()
+        self.addCleanup(mocked.stop)
         self.client = AsyncMock()
         self.worker = PromptWorker(
             self.hass, self.client, "conversation.legacy", ["assist_satellite.legacy"],
@@ -42,13 +48,12 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
         self.assertFalse(self.worker.settings_available)
         await self.worker.async_poll_once()
         self.client.async_request.assert_not_awaited()
-        self.client.async_request.side_effect = [settings(configured=False, revision=0), settings(), None]
+        self.client.async_request.side_effect = [settings(configured=False, revision=0), settings(), {"entity_ids": []}, None]
         await self.worker.async_sync_settings()
         self.assertTrue(self.worker.settings_available)
         self.assertEqual(self.client.async_request.await_args_list[1], call("PUT", "settings", {
             "conversation_agent": "conversation.legacy", "ai_task_entity": "ai_task.legacy",
             "block_sensor": "binary_sensor.block", "allowed_targets": ["assist_satellite.legacy"],
-            "allowed_event_entities": ["binary_sensor.legacy"],
         }))
         self.assertEqual(self.worker.allowed, {"conversation.jarvis", "assist_satellite.kitchen"})
         self.client.async_request.reset_mock()
@@ -63,7 +68,7 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
 
     async def test_update_select_immediately_persists_and_republishes(self):
         self.hass.states.async_set("ai_task.living", "unknown")
-        self.client.async_request.side_effect = [settings(), None, settings(revision=2, ai_task_entity="ai_task.living"), None]
+        self.client.async_request.side_effect = [settings(), {"entity_ids": []}, None, settings(revision=2, ai_task_entity="ai_task.living"), None]
         await self.worker.async_sync_settings()
         select = JarvisDefaultAITask(SimpleNamespace(data=SimpleNamespace(instance_id="jarvis")), self.worker)
         self.assertEqual(select.options, ["none", "ai_task.living"])
@@ -78,15 +83,20 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
         stop = forwarder.async_start()
         self.addCleanup(stop)
         self.assertEqual(forwarder._subscribed, set())
-        self.client.async_request.side_effect = [settings(), None, settings(revision=2, allowed_event_entities=[]), None]
+        self.client.async_request.side_effect = [settings(), {"entity_ids": ["binary_sensor.door", "binary_sensor.hidden"]}, None, settings(), {"entity_ids": []}, None]
         await self.worker.async_sync_settings()
         self.assertEqual(forwarder._subscribed, {"binary_sensor.door"})
+        self.assertEqual(self.worker.event_entities, {"binary_sensor.door", "binary_sensor.other"})
+        self.exposed.remove("binary_sensor.door")
+        self.worker.async_exposure_changed()
+        self.assertEqual(forwarder._subscribed, set())
+        self.assertFalse(self.worker.async_event_authorized("binary_sensor.door"))
         await self.worker.async_sync_settings()
         self.assertEqual(forwarder._subscribed, set())
 
     async def test_entity_catalog_does_not_include_state(self):
         self.hass.states.async_set("binary_sensor.private", "SECRET", {"friendly_name": "Door", "credential": "secret"})
         await self.worker.async_publish_entities()
-        self.client.async_request.assert_awaited_once_with("PUT", "settings/entities", {
-            "entities": [{"entity_id": "binary_sensor.private", "name": "Door"}],
-        })
+        payload = self.client.async_request.call_args.args[2]
+        self.assertIn({"entity_id": "binary_sensor.private", "name": "Door"}, payload["entities"])
+        self.assertTrue(all(set(item) == {"entity_id", "name"} for item in payload["entities"]))

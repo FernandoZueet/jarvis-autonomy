@@ -205,3 +205,77 @@ def test_opml_import_is_disabled_private_and_safe(tmp_path):
         assert 'xmlUrl="https://example.com/rss.xml"' in exported
         assert client.post("/api/v1/news/import",headers=PANEL,json={"opml":exported}).json() == {"imported":0,"skipped":1}
         assert client.post("/api/v1/news/import",headers=PANEL,json={"opml":"<!DOCTYPE opml><opml><body/></opml>"}).status_code == 422
+
+
+def test_daily_cleanup_local_midnight_and_favorites(tmp_path, monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from jarvis_api.database import initialize_database, make_engine
+    from jarvis_api.tasks.store import TaskStore
+    from jarvis_api.news.store import NewsStore, daily_cutoff
+
+    initialize_database(tmp_path)
+    engine = make_engine(tmp_path / "jarvis.db")
+    zone = ZoneInfo("America/Sao_Paulo")
+    date = datetime(2026, 12, 30, 0, 0, tzinfo=zone)
+    now = int(date.timestamp())
+    monkeypatch.setenv("TZ", "America/Sao_Paulo")
+    assert daily_cutoff(now, None) == now
+    # UTC already crossed its own midnight, but the local day hasn't.
+    assert daily_cutoff(now - 1, "America/Sao_Paulo") < now - 3600
+    monkeypatch.setattr(time, "time", lambda: now)
+    try:
+        store = NewsStore(TaskStore(engine))
+        feed = store.create_feed(FeedInput(name="Daily", url=URL, daily_cleanup=True), None)
+        snapshot = store.due()
+        assert snapshot["id"] == feed["id"]
+        entries = parse_feed(RSS, URL)
+        entries += parse_feed(ATOM, URL)
+        entries += [{**entries[0], "fingerprint": "f" * 64, "title": "Favorite prior day"}]
+        store.finish_poll(snapshot, entries=entries)
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE news_articles SET discovered_at=:old WHERE title='First story' OR title='Favorite prior day'"), {"old": now-1})
+            conn.execute(text("UPDATE news_articles SET favorite=1 WHERE title='Favorite prior day'"))
+        store.prune_daily()
+        articles = store.list_articles()
+        assert {item["title"] for item in articles} == {"Atom story", "Favorite prior day"}
+        store.finish_poll(snapshot, entries=entries)
+        assert len(store.list_articles()) == 2  # deleted yesterday article stays tombstoned
+        atom = next(a for a in articles if a["title"] == "Atom story")
+        store.delete_article(atom["id"], None)
+        store.finish_poll(snapshot, entries=entries)
+        assert [a["title"] for a in store.list_articles()] == ["Favorite prior day"]
+        # Explicit deletion may remove favorites as well.
+        store.delete_article(store.list_articles()[0]["id"], None)
+        assert not store.list_articles()
+    finally:
+        engine.dispose()
+
+
+def test_mcp_mark_read_scoped_and_independent_permission(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, mcp_token="m"*43))
+    rpc = {"Authorization": "Bearer " + "m"*43, "Accept": "application/json, text/event-stream",
+           "MCP-Protocol-Version": "2025-11-25"}
+    with TestClient(app, base_url="http://local-jarvis-autonomy:8099", client=("172.30.32.2",1234)) as client:
+        feed = client.post("/api/v1/news/feeds", headers=PANEL,
+                           json={"name":"Example","url":URL,"enabled":False}).json()
+        engine = app.state.engine
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE news_feeds SET enabled=1,next_poll_at=NULL WHERE id=:id"), {"id":feed["id"]})
+            snapshot = dict(conn.execute(text("SELECT * FROM news_feeds WHERE id=:id"), {"id":feed["id"]}).mappings().one())
+        store = app.state.news.store
+        store.finish_poll(snapshot, entries=parse_feed(RSS, URL))
+        article = store.list_articles()[0]
+        body = {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"news_mark_read","arguments":{"article_id":article["id"]}}}
+        assert client.patch("/api/v1/mcp/policy/module:news",headers=PANEL,json={"enabled":True}).status_code == 200
+        assert client.post("/mcp",headers=rpc,json=body).json()["result"]["isError"]
+        assert client.patch("/api/v1/mcp/policy/news_mark_read",headers=PANEL,json={"enabled":True}).status_code == 200
+        assert client.post("/mcp",headers=rpc,json=body).json()["result"]["isError"]
+        assert store.get_article(article["id"])["read"] is False
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE news_feeds SET mcp_enabled=1 WHERE id=:id"),{"id":feed["id"]})
+        result = client.post("/mcp",headers=rpc,json=body).json()
+        assert result["result"]["structuredContent"]["read"] is True
+        assert store.get_article(article["id"])["read"] is True
+        assert client.delete("/api/v1/news/articles/"+article["id"],headers=PANEL).status_code == 204
+        assert not store.list_articles()

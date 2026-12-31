@@ -347,6 +347,12 @@ create_feed:
           min: 1
           max: 90
           mode: box
+    daily_cleanup:
+      selector:
+        boolean: {}
+    daily_cleanup_timezone:
+      selector:
+        text: {}
     enabled:
       selector:
         boolean: {}
@@ -380,6 +386,12 @@ update_feed:
           min: 1
           max: 90
           mode: box
+    daily_cleanup:
+      selector:
+        boolean: {}
+    daily_cleanup_timezone:
+      selector:
+        text: {}
     enabled:
       selector:
         boolean: {}

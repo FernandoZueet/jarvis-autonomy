@@ -449,6 +449,12 @@
         "retention_days": {
           "name": "Retenção (dias)"
         },
+        "daily_cleanup": {
+          "name": "Delete prior-day articles (keep favorites)"
+        },
+        "daily_cleanup_timezone": {
+          "name": "Cleanup timezone (IANA)"
+        },
         "enabled": {
           "name": "Ativado"
         },
@@ -475,6 +481,12 @@
         },
         "retention_days": {
           "name": "Retenção (dias)"
+        },
+        "daily_cleanup": {
+          "name": "Delete prior-day articles (keep favorites)"
+        },
+        "daily_cleanup_timezone": {
+          "name": "Cleanup timezone (IANA)"
         },
         "enabled": {
           "name": "Ativado"

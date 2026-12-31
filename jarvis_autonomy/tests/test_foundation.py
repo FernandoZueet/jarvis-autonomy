@@ -15,7 +15,7 @@ def test_database_migrates_twice(tmp_path: Path) -> None:
     try:
         assert {"users", "roles", "permissions", "user_roles", "role_permissions", "api_keys", "audit_logs", "alembic_version"} <= set(inspect(engine).get_table_names())
         with engine.connect() as connection:
-            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008_panel_settings"
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009_news_daily_cleanup"
             assert connection.exec_driver_sql("PRAGMA journal_mode").scalar_one() == "wal"
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
             assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar_one() == 0
@@ -27,7 +27,7 @@ def test_ingress_health(tmp_path: Path) -> None:
     with TestClient(app, client=("172.30.32.2", 5000)) as client:
         result = client.get("/api/v1/health")
         assert result.status_code == 200
-        assert result.json() == {"status": "ok", "version": "0.11.3", "phase": "autonomy"}
+        assert result.json() == {"status": "ok", "version": "0.12.0", "phase": "autonomy"}
         assert result.headers["x-content-type-options"] == "nosniff"
 
 def test_direct_connection_and_header_spoof_rejected(tmp_path: Path) -> None:
@@ -148,3 +148,20 @@ def test_standalone_container_preserves_configured_credentials(monkeypatch, tmp_
         assert client.get("/api/v1/bridge/stats", headers=native).status_code == 200
         assert client.get("/api/v1/bridge/stats", headers={**native, "Authorization": "Bearer " + "b"*43}).status_code == 401
         assert client.get("/api/v1/health", headers=native).status_code == 403
+
+
+def test_template_editor_style_nonce(tmp_path):
+    import re
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text('<meta name="jarvis-editor-nonce" content="">', encoding="utf-8")
+    app = create_app(Settings(mode="development", data_dir=tmp_path / "db", static_dir=static))
+    with TestClient(app, client=("127.0.0.1", 5000)) as client:
+        first = client.get("/")
+        second = client.get("/index.html")
+        for response in (first, second):
+            nonce = re.search(r'content="([A-Za-z0-9_-]+)"', response.text).group(1)
+            assert f"style-src 'self' 'nonce-{nonce}'" in response.headers["Content-Security-Policy"]
+            assert "unsafe-inline" not in response.headers["Content-Security-Policy"]
+        assert first.text != second.text
+        assert "nonce-" not in client.get("/api/v1/health").headers["Content-Security-Policy"]

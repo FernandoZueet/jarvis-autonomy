@@ -3,7 +3,7 @@ import { api, errorMessage } from "../api";
 import "./settings.css";
 
 type Entity = {entity_id: string; name: string};
-type Settings = {configured: boolean; revision: number; conversation_agent: string | null; ai_task_entity: string | null; block_sensor: string | null; allowed_targets: string[]; allowed_event_entities: string[]};
+type Settings = {configured: boolean; revision: number; conversation_agent: string | null; ai_task_entity: string | null; block_sensor: string | null; allowed_targets: string[]};
 type Policy = {mcp_allow_prompts: boolean; daily_ai_limit: number; bridge_configured: boolean; task_configured: boolean; mcp_configured: boolean};
 type Catalog = {connected: boolean; entities: Entity[]};
 function EntitySelect({label, detail, value, options, onChange}: {label:string;detail:string;value:string|null;options:Entity[];onChange:(id:string|null)=>void}) {
@@ -41,8 +41,8 @@ export function SettingsPage() {
     setBusy(true);setError("");setNotice("");
     try {
       const {configured:_,...fields}=data;
-      const {revision,conversation_agent,ai_task_entity,block_sensor,allowed_targets,allowed_event_entities}=fields;
-      const next=await api<Settings>("settings",{method:"PATCH",body:JSON.stringify({revision,conversation_agent,ai_task_entity,block_sensor,allowed_targets,allowed_event_entities})});
+      const {revision,conversation_agent,ai_task_entity,block_sensor,allowed_targets}=fields;
+      const next=await api<Settings>("settings",{method:"PATCH",body:JSON.stringify({revision,conversation_agent,ai_task_entity,block_sensor,allowed_targets})});
       setSaved(next);setData(next);setNotice("Settings saved. Home Assistant will synchronize automatically.");
     }catch(e){setError(errorMessage(e));}finally{setBusy(false);}
   }
@@ -68,7 +68,6 @@ export function SettingsPage() {
         </div>
         <EntitySelect label="Voice conversation block sensor" detail="When on, unknown or unavailable, scheduled satellite conversations are blocked. No sensor means no block." value={data.block_sensor} options={domain("binary_sensor")} onChange={v=>setData({...data,block_sensor:v})}/>
         <div className="settings-rule"><EntityPicker label="Additional allowed destinations" selected={data.allowed_targets} options={targets} onChange={v=>setData({...data,allowed_targets:v})}/><p className="muted settings-note">These are the extra agents, AI Tasks and voice satellites that can receive scheduled instructions. Defaults are automatically allowed.</p></div>
-        <div className="settings-rule"><EntityPicker label="Allowed event entities" selected={data.allowed_event_entities} options={catalog.entities} onChange={v=>setData({...data,allowed_event_entities:v})}/><p className="muted settings-note">Only these entities can trigger state-change tasks. No state values are shown in this catalog.</p></div>
         <div className="actions"><button disabled={!changed} onClick={()=>setData(saved)}>Discard</button><button className="primary" disabled={!changed} onClick={()=>void saveSettings()}>Save destinations</button></div>
       </fieldset></section>}
     {policy&&<section className="panel settings-section"><h2>Autonomy & safety</h2><fieldset disabled={busy}>
