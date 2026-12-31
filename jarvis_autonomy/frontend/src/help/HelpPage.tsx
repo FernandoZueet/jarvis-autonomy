@@ -47,9 +47,9 @@ function Tool({ name, children }: { name: string; children: ReactNode }) {
   return <div className="help-tool"><code>{name}</code><div>{children}</div></div>;
 }
 
-const template = "Good morning {{ variables.name | default('there') }}.\nOutdoor temperature: {{ states('sensor.outdoor_temperature') }} °C.\nGive a one-sentence weather summary.";
-const renderArguments = JSON.stringify({ slug: "morning_briefing", variables_json: JSON.stringify({ name: "Alex" }) }, null, 2);
-const taskArguments = JSON.stringify({ name: "Morning briefing", schedule_kind: "cron", cron_expression: "0 8 * * *", timezone: "America/Sao_Paulo", prompt_slug: "morning_briefing", variables_json: JSON.stringify({ name: "Alex" }) }, null, 2);
+const template = "Good morning! Today is {{ now().strftime('%A') }}.\nOutdoor temperature: {{ states('sensor.outdoor_temperature') }} °C.\nGive a one-sentence weather summary.";
+const renderArguments = JSON.stringify({ slug: "morning_briefing" }, null, 2);
+const taskArguments = JSON.stringify({ name: "Morning briefing", schedule_kind: "cron", cron_expression: "0 8 * * *", timezone: "America/Sao_Paulo", prompt_slug: "morning_briefing" }, null, 2);
 
 function PromptGuide() {
   return <>
@@ -58,7 +58,7 @@ function PromptGuide() {
       <div className="help-flow" aria-label="Prompt rendering workflow">
         <div><span className="help-flow-label">In Jarvis</span><strong>Saved prompt</strong><small>Slug + Jinja</small></div>
         <span className="help-arrow" aria-hidden="true">→</span>
-        <div><span className="help-flow-label">In Home Assistant</span><strong>Render template</strong><small>Live states + supplied data</small></div>
+        <div><span className="help-flow-label">In Home Assistant</span><strong>Render template</strong><small>Live entity states</small></div>
         <span className="help-arrow" aria-hidden="true">→</span>
         <div><span className="help-flow-label">Result</span><strong>Plain text</strong><small>Returned to you, or sent to an approved destination by a task</small></div>
       </div>
@@ -77,7 +77,7 @@ function PromptGuide() {
           <p>In Tasks, enter plain text or Jinja directly. Saved prompts also appear as Home Assistant sensors, with the slug as state and the raw template and metadata as attributes. MCP must use shared saved prompts for Jinja.</p>
         </Step>
       </Steps>
-      <Note>Slugs cannot be renamed; the name and template can be edited. The latest 20 revisions are retained. Variables are data, not executable Jinja. A prompt referenced by a task cannot be deleted.</Note>
+      <Note>Slugs cannot be renamed; the name and template can be edited. The latest 20 revisions are retained. A prompt referenced by a task cannot be deleted.</Note>
     </Section>
     <Section title="Expose a saved prompt to the AI with MCP">
       <div className="help-gates">
@@ -91,19 +91,19 @@ function PromptGuide() {
       </div>
       <Snippet label="prompts_render · arguments" value={renderArguments} />
       <p className="help-example-title">Try asking your conversation agent</p>
-      <blockquote className="help-quote">Find the saved prompt morning_briefing and render it for Alex. Summarize the result without executing any actions.</blockquote>
+      <blockquote className="help-quote">Find the saved prompt morning_briefing and render it. Summarize the result without executing any actions.</blockquote>
       <p className="muted">For the agent to discover these tools, connect the MCP client first (see Connect Home Assistant). MCP cannot create, edit or delete executable Jinja templates.</p>
     </Section>
     <Section title="Schedule the same prompt with MCP">
       <p>Enable the Tasks module and <code>tasks_create</code>. The agent may create a task with either <code>prompt_slug</code> or a direct <code>prompt</code>, not both. Saved prompts must be shared with MCP.</p>
       <Snippet label="tasks_create · arguments" value={taskArguments} />
-      <blockquote className="help-quote">Create a task using morning_briefing for Alex every day at 8 AM, São Paulo time. Leave it disabled until I review it.</blockquote>
+      <blockquote className="help-quote">Create a task using morning_briefing every day at 8 AM, São Paulo time. Leave it disabled until I review it.</blockquote>
       <p>A new task is disabled. Review its destination, schedule and instructions before enabling it in Tasks or explicitly asking the agent to use <code>tasks_set_enabled</code> on its task ID. An MCP client can manage only its own tasks.</p>
       <Note>Disabling a tool stops new calls, not existing schedules. Disable the actual task to suspend it. Unsharing a prompt blocks future MCP-owned executions of that prompt.</Note>
     </Section>
     <Section title="Render from a Home Assistant automation">
       <p>Use the native administrator action from Developer Tools → Actions or automation YAML. No configuration entry selector is required.</p>
-      <Snippet label="Home Assistant action · YAML" value={'action: jarvis_autonomy.render_prompt\ndata:\n  slug: morning_briefing\n  variables:\n    name: Alex\nresponse_variable: briefing'} />
+      <Snippet label="Home Assistant action · YAML" value={'action: jarvis_autonomy.render_prompt\ndata:\n  slug: morning_briefing\nresponse_variable: briefing'} />
       <p>The rendered text is available as <code>{"{{ briefing.output }}"}</code>. It is not automatically sent to an AI.</p>
     </Section>
   </>;
@@ -161,7 +161,7 @@ function TasksGuide() {
     </Section>
     <Section title="Examples">
       <p>Create a daily task from a native action, then review and enable the returned task ID.</p>
-      <Snippet label="Home Assistant action · YAML" value={'action: jarvis_autonomy.create_task\ndata:\n  name: Morning briefing\n  prompt_slug: morning_briefing\n  variables:\n    name: Alex\n  schedule:\n    kind: cron\n    expression: "0 8 * * *"\n    timezone: America/Sao_Paulo\nresponse_variable: task'} />
+      <Snippet label="Home Assistant action · YAML" value={'action: jarvis_autonomy.create_task\ndata:\n  name: Morning briefing\n  prompt_slug: morning_briefing\n  schedule:\n    kind: cron\n    expression: "0 8 * * *"\n    timezone: America/Sao_Paulo\nresponse_variable: task'} />
     </Section>
   </>;
 }
@@ -254,7 +254,7 @@ function SecurityGuide() {
     <Section title="Troubleshooting">
       <div className="help-faq">
         <details><summary>The AI cannot find a prompt.</summary><p>Check MCP client discovery, the Prompts module and individual tool toggles, and that the prompt is shared. Reload the MCP Client integration if its cached list is stale.</p></details>
-        <details><summary>Rendering is unavailable or fails.</summary><p>Check the native integration connection. For MCP rendering, also check <code>mcp_allow_prompts</code>. Check actual entity IDs and variables in the Jinja template.</p></details>
+        <details><summary>Rendering is unavailable or fails.</summary><p>Check the native integration connection. For MCP rendering, also check <code>mcp_allow_prompts</code>. Check actual entity IDs and syntax in the Jinja template.</p></details>
         <details><summary>A scheduled task did not call the AI.</summary><p>Check task enablement, execution history, approved destination and any saved prompt rendering errors. A record-only task intentionally never calls AI. MCP-owned real dispatch additionally requires prompt permission.</p></details>
         <details><summary>The Assist satellite did not speak.</summary><p>Check the selected approved satellite supports conversation starts, is idle, has a configured pipeline and an opening message, and the configured block sensor is off.</p></details>
         <details><summary>A feed does not refresh.</summary><p>Check it is enabled and use a direct public feed URL without redirects or credentials. Poll now queues work; reload after the worker finishes. Review the reported feed error.</p></details>

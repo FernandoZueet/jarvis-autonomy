@@ -36,7 +36,7 @@ from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
 from .mcp_tools.discovery import publish_discovery, publish_native_discovery, supervisor_available
 
-VERSION = "0.12.0"
+VERSION = "0.12.1"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
 NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/prompt-entities", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
 

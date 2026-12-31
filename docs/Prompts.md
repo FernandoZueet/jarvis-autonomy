@@ -32,20 +32,14 @@ The temperature outside is {{ states('sensor.outdoor_temperature') }} °C.
 {% if is_state('binary_sensor.work_day', 'on') %}
 Today is a working day.
 {% endif %}
-Prepare a short summary for {{ variables.name | default('the user') }}.
+Prepare a short summary of today's conditions.
 ```
 
 The entity IDs in this example must match the local HA installation. The panel uses CodeMirror with Jinja syntax highlighting and entity autocomplete from the authenticated Home Assistant metadata catalog. Type an entity ID inside a template or press Ctrl+Space for suggestions. No entity state values or credentials are sent to the editor.
-Save the template directly in the editor. Native and MCP render requests can supply an optional variables object under the `variables` namespace, for example
-`{"name": "Fernando"}`. Variables are data, never recursively evaluated as Jinja. The draft preview API remains available for API clients; it is not part of the panel editor.
-
-Variables are supplied at preview, render, or task execution time. They are not
-persisted with the saved template. For fallback values, use Jinja's
-`default` filter, such as `{{ variables.name | default('the user') }}`.
-Caller variables are limited to 32 top-level keys and 4 KiB. Existing saved
-default-variable data from older releases is retained in the database for
-compatibility but ignored by the application; supply necessary variables
-explicitly in each task or render request.
+Save the template directly in the editor. No variable configuration is
+required: use plain text, entity states and Home Assistant Jinja functions.
+The draft preview API remains available for API clients; it is not part of
+the panel editor.
 
 Save the prompt. Slugs cannot be renamed after creation because tasks reference
 them. Names, descriptions and templates remain editable. Each save creates a
@@ -68,8 +62,6 @@ action: jarvis_autonomy.create_task
 data:
   name: Morning briefing
   prompt_slug: morning_briefing
-  variables:
-    name: Fernando
   schedule:
     kind: cron
     expression: "0 8 * * *"
@@ -120,8 +112,6 @@ Example:
 action: jarvis_autonomy.render_prompt
 data:
   slug: morning_briefing
-  variables:
-    name: Fernando
 response_variable: briefing
 ```
 
@@ -145,6 +135,14 @@ requires `mcp_allow_prompts` and a shared prompt. Removing the individual
 prompt's sharing permission blocks future MCP-owned executions, independently
 of task enabled state. Tool/module switches control new calls rather than
 canceling existing tasks. MCP cannot create, edit or delete executable Jinja.
+
+## Advanced API compatibility
+
+Native and MCP callers can still supply optional runtime data through the
+existing `variables` or `variables_json` API fields. These are not required
+when creating or rendering templates in the panel. Saved default variables
+from older releases are ignored. Runtime data is not interpreted as Jinja
+source and is limited to 32 top-level keys and 4 KiB.
 
 ## Security and resource limits
 

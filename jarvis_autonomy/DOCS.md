@@ -1,7 +1,7 @@
 # Jarvis Autonomy
 
 Manage schedules, named prompts, memory, news and MCP tools through Home
-Assistant Ingress. Update both the app and the custom integration to 0.12.0.
+Assistant Ingress. Update both the app and the custom integration to 0.12.1.
 
 1. Start the app. It creates distinct private connection credentials and
    publishes them through authenticated Supervisor discovery.
@@ -29,6 +29,6 @@ untrusted data; only public direct HTTP(S) RSS/Atom endpoints are supported.
 The in-app **Help & guides** page has examples. Read the documentation and
 release checklist in the repository. Back up before upgrading. Existing
 tasks and saved prompts are preserved, but saved default variables are no
-longer used; provide variables at runtime or use Jinja's default filter.
+longer used. Write plain text or Home Assistant Jinja directly in the editor.
 Automatic discovery and the physical Assist flow still require testing on
 a real Home Assistant OS installation before a production release.

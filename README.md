@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Integrated autonomy development — 0.12.0.** This is not a production release or a validated HACS listing.
+**Status: Integrated autonomy development — 0.12.1.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -57,6 +57,8 @@ components together. No arbitrary service dispatch or separate login is exposed.
 Version 0.10.0 adds automatic Supervisor discovery, a dedicated [Settings](docs/Settings.md) page, synchronized native selects, read-only aggregate sensors, inline Jinja tasks and an in-app help guide. Saved prompt default variables are no longer used.
 
 Version 0.12.0 uses Assist exposure for event authorization, monitors only entities used by enabled tasks, adds daily news cleanup and article deletion/read actions, and provides a shared Jinja CodeMirror editor with entity autocomplete. MCP-created memories are shared automatically.
+
+Version 0.12.1 simplifies the in-app prompt examples and documentation to use plain text and native Home Assistant Jinja without runtime variables.
 
 ## Documentation
 
