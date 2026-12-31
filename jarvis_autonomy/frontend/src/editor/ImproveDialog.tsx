@@ -54,6 +54,7 @@ export function ImproveDialog({source, task, onApply, onClose}: Props) {
   return createPortal(<dialog ref={dialog} className="improve-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}
       onCancel={event => {event.preventDefault(); onClose();}}>
     <header className="section-head"><div><h2 id={titleId}>Improve with AI</h2><p id={descriptionId} className="muted">Use your default Home Assistant AI Task to rewrite or draft this prompt. Review the suggestion before applying it.</p></div><button type="button" onClick={onClose} aria-label="Close">×</button></header>
+    <div className="modal-body">
     {source.trim() && <details className="template-reference"><summary>Original {task ? "task prompt" : "prompt"}</summary><pre className="improve-text">{source}</pre></details>}
     <label className="field improve-guidance">What should AI change? {source.trim() && <small>(optional)</small>}
       <textarea autoFocus disabled={busy} rows={4} maxLength={2000} value={instructions} onChange={event => {setInstructions(event.target.value); setOutput(""); setError("");}} placeholder={source.trim() ? "Make it clearer, more concise, or preserve a specific tone…" : "Describe what you want the new prompt to do…"} />
@@ -64,11 +65,12 @@ export function ImproveDialog({source, task, onApply, onClose}: Props) {
       {busy && <p className="improve-progress" role="status">Generating a suggestion…</p>}
       {output && <div className="field improve-result"><span>Suggested prompt</span><pre className="improve-text" tabIndex={0}>{output}</pre><small>Review the text and any Jinja expressions before applying. Nothing is saved until you save the editor.</small></div>}
     </div>
+    {busy && <small>Closing discards this suggestion; an AI request already sent may still finish.</small>}
+    </div>
     <footer className="actions improve-actions">
       <button type="button" onClick={onClose}>{busy ? "Close" : "Cancel"}</button>
       <button type="button" disabled={busy || (!source.trim() && !instructions.trim())} onClick={() => void generate()} className={output ? undefined : "primary"}>{busy ? "Generating…" : output ? "Generate again" : "Generate suggestion"}</button>
       {output && <button type="button" className="primary" onClick={() => {onApply(output); onClose();}}>Apply suggestion</button>}
     </footer>
-    {busy && <small>Closing discards this suggestion; an AI request already sent may still finish.</small>}
   </dialog>, document.body);
 }

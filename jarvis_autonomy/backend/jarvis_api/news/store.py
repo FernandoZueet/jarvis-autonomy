@@ -220,7 +220,7 @@ class NewsStore:
         with self._store.engine.connect() as conn:
             return self._get_article(conn, article_id, mcp_only=mcp_only)
 
-    def list_articles(self, *, query="", feed_id=None, unread=False, favorites=False, limit=20, offset=0, mcp_only=False):
+    def list_articles(self, *, query="", feed_id=None, unread=False, favorites=False, limit=20, offset=0, mcp_only=False, sort_by="discovered_at", direction="desc"):
         if not 1 <= limit <= 100 or not 0 <= offset <= 25000 or len(query) > 200:
             raise ValueError("Invalid pagination or search")
         sql = f"SELECT {ARTICLE_SELECT} FROM news_articles a JOIN news_feeds f ON f.id=a.feed_id WHERE 1=1"
@@ -238,7 +238,12 @@ class NewsStore:
             # LIKE wildcard characters in the query are treated literally.
             params["query"] = "%" + query.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
             sql += " AND (a.title LIKE :query ESCAPE '!' OR a.summary LIKE :query ESCAPE '!')"
-        sql += " ORDER BY a.discovered_at DESC,a.id DESC LIMIT :limit OFFSET :offset"
+        columns = {"discovered_at": "a.discovered_at", "published_at": "COALESCE(a.published_at,a.discovered_at)",
+                   "title": "a.title COLLATE NOCASE", "feed_name": "f.name COLLATE NOCASE",
+                   "read": "a.read", "favorite": "a.favorite"}
+        if sort_by not in columns or direction not in ("asc", "desc"):
+            raise ValueError("Invalid sort")
+        sql += f" ORDER BY {columns[sort_by]} {direction.upper()},a.id DESC LIMIT :limit OFFSET :offset"
         with self._store.engine.connect() as conn:
             return [_article_dict(row) for row in conn.execute(text(sql), params).mappings()]
 

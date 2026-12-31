@@ -37,7 +37,7 @@ the scheduled occurrence. A completed one-off needs a new future date to re-enab
 
 ## Safety and recovery
 
-- Tasks created in the panel or through the native API are disabled by default; MCP-created tasks are enabled immediately. Re-enabling calculates a fresh future occurrence.
+- Tasks created in the panel, through the native API, or through MCP are enabled immediately. Re-enabling calculates a fresh future occurrence.
 - One worker serializes all dispatches. An immediate SQLite transaction plus a
   unique occurrence constraint and partial unique index prevents multiple claims
   for the same occurrence and overlapping executions of a task.
@@ -141,3 +141,5 @@ tasks and render previews are unaffected. This is an aggregate budget, not
 a provider-specific billing limit.
 
 Completed one-time tasks created with a retention period are automatically deleted with their history after the configured number of days (default: 1). Recurring tasks, failed tasks and legacy tasks without a saved retention period are preserved.
+
+The Tasks page sorts by the nearest next execution and supports text, enabled status and local-date filters. Tasks without a next execution appear last when no date filter is applied. Leaving and returning to a page refreshes its list and closes open editors.

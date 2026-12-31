@@ -1,3 +1,8 @@
+import { useLanguage } from "../i18n/Language";
+import { ActionIcon } from "../components/ActionIcon";
+import { SortHeader, useSorting, compareValues } from "../components/Sorting";
+import { FilterPanel } from "../components/FilterPanel";
+import { Modal, ModalFooter } from "../components/Modal";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { PromptTemplateField } from "../editor/PromptTemplateField";
@@ -10,14 +15,19 @@ type Draft = Pick<Prompt, "slug" | "name" | "description" | "template" | "mcp_en
 const blank = (): Draft => ({slug: "", name: "", description: "", template: "", mcp_enabled: false});
 
 export function PromptsPage() {
+  const pt = useLanguage() === "pt-BR";
   const [items, setItems] = useState<PromptSummary[]>([]);
+  const [page, setPage] = useState(0);
+  const sorting = useSorting<"name" | "revision" | "mcp_enabled">("name", "asc", () => setPage(0));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [query, setQuery] = useState("");
+  const [sharing, setSharing] = useState("all");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState<PromptRevision[] | null>(null);
+  const [historyOrder, setHistoryOrder] = useState("desc");
   const [deleting, setDeleting] = useState<PromptSummary | null>(null);
   const [refresh, setRefresh] = useState(0);
 
@@ -63,53 +73,59 @@ export function PromptsPage() {
     });
   }
 
-  const visible = items.filter(item => (item.name + " " + item.slug + " " + item.description).toLowerCase().includes(query.toLowerCase()));
+  const visible = items.filter(item => (item.name + " " + item.slug + " " + item.description).toLowerCase().includes(query.toLowerCase()) && (sharing === "all" || item.mcp_enabled === (sharing === "shared")));
+  const pageSize = 20;
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const currentPage = Math.min(page, totalPages - 1);
+  const sorted = [...visible].sort((a,b) => compareValues(a[sorting.field], b[sorting.field], sorting.direction) || a.slug.localeCompare(b.slug));
   return <>
-    <div className="page-heading"><div><h1>Prompts</h1><p className="muted">Reusable Jinja templates for tasks and assistants.</p></div>
-      <div className="actions"><button disabled={busy || loading || !items.length} onClick={() => void action(async () => {
+    <div className="page-heading"><div><h1>Prompts</h1><p className="muted">{pt ? "Modelos Jinja reutilizáveis para tarefas e assistentes." : "Reusable Jinja templates for tasks and assistants."}</p></div>
+    </div>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
+    {draft && <Modal title={draft.revision ? "Edit prompt" : "New prompt"} onClose={() => setDraft(null)}>
+      {draft.revision && <p className="muted">Revision {draft.revision}</p>}
+      {error && <p className="error-banner" role="alert">{error}</p>}
+      <form onSubmit={save} id="prompt-editor-form">
+        <fieldset disabled={busy}>
+          <div className="form-grid">
+            <label className="field">{pt ? "Nome" : "Name"}<input required maxLength={120} value={draft.name} onChange={e => field("name", e.target.value)} placeholder="Morning briefing"/></label>
+            <label className="field">Slug<input required readOnly={!!draft.revision} pattern="[a-z][a-z0-9_]{0,99}" maxLength={100} value={draft.slug} onChange={e => field("slug", e.target.value)} placeholder="morning_briefing"/><small>{pt ? "Identificador fixo. Use letras minúsculas, números e sublinhados." : "Stable identifier. Lowercase letters, numbers and underscores."}</small></label>
+          </div>
+          <label className="field">{pt ? "Descrição" : "Description"}<input maxLength={500} value={draft.description} onChange={e => field("description", e.target.value)} placeholder="Summarize the morning conditions"/></label>
+          <PromptTemplateField label="Prompt template" disabled={busy} value={draft.template} onChange={value => field("template", value)} placeholder="Today is {{ now() }}. Outdoor temperature: {{ states('sensor.outdoor_temperature') }}." />
+          <label className="prompt-check"><input type="checkbox" role="switch" className="toggle-input" checked={draft.mcp_enabled} onChange={e => field("mcp_enabled", e.target.checked)}/> Share this prompt with MCP</label>
+          <p className="muted">{pt ? "Apenas pessoas de confiança devem editar modelos. O compartilhamento permite que ferramentas MCP habilitadas leiam os metadados e renderizem este prompt; o modelo original não é exposto." : "Only trusted users should edit templates. Sharing allows enabled MCP tools to read the metadata and render this prompt; the raw template is not exposed."}</p>
+          <ModalFooter>
+            <button type="button" disabled={busy} onClick={() => setDraft(null)}>{pt ? "Fechar" : "Close"}</button>
+            {draft.revision && <button type="button" disabled={busy} onClick={() => void action(async () => setHistory(await api<PromptRevision[]>(url(draft.slug) + "/revisions")))}>{pt ? "Histórico de revisões" : "Revision history"}</button>}
+            <button className="primary" type="submit" form="prompt-editor-form" disabled={busy}>Save prompt</button>
+          </ModalFooter>
+        </fieldset>
+      </form>
+      {history && <div className="revision-section"><h3>{pt ? "Histórico de revisões" : "Revision history"}</h3><p className="muted">{pt ? "Restaure o conteúdo no editor e salve como uma nova revisão." : "Restore content into the editor, then save as a new revision."}</p><label className="sort-select">{pt ? "Ordenar revisões" : "Sort revisions"}<select value={historyOrder} onChange={e => setHistoryOrder(e.target.value)}><option value="desc">{pt ? "Mais recentes" : "Newest"}</option><option value="asc">{pt ? "Mais antigas" : "Oldest"}</option></select></label>
+        {[...history].sort((a,b) => historyOrder === "asc" ? a.revision - b.revision : b.revision - a.revision).map(item => <div className="mcp-tool" key={item.revision}><div><strong>Revision {item.revision}</strong><p className="muted">{dateLabel(item.created_at)}</p></div>
+          <button disabled={busy || item.revision === draft.revision} onClick={() => {setDraft({...draft, name:item.name, description:item.description, template:item.template}); setNotice("Revision loaded into editor. Save to restore.");}}>{pt ? "Restaurar" : "Restore"}</button></div>)}</div>}
+    </Modal>}
+    {deleting && <Modal title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)}><p>Delete this prompt and its revisions. Prompts used by tasks cannot be deleted.</p><ModalFooter><button disabled={busy} onClick={() => setDeleting(null)}>{pt ? "Cancelar" : "Cancel"}</button><button className="danger" disabled={busy} onClick={() => void action(async () => {
+      await api<void>(url(deleting.slug), {method: "DELETE"}); setDeleting(null); setNotice("Prompt deleted."); setRefresh(n => n + 1);
+    })}>Delete prompt</button></ModalFooter></Modal>}
+    <section className="panel">
+      <div className="section-head"><h2>{pt ? "Prompts salvos" : "Saved prompts"}</h2><div className="list-actions"><button disabled={busy || loading || !items.length} onClick={() => void action(async () => {
         const prompts = await Promise.all(items.map(item => api<Prompt>(url(item.slug))));
         const objectUrl = URL.createObjectURL(new Blob([JSON.stringify({version: 1, prompts}, null, 2)], {type: "application/json"}));
         const link = document.createElement("a"); link.href = objectUrl; link.download = "jarvis-prompts.json"; link.click();
         setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
         setNotice("Prompts exported.");
-      })}>Export all prompts</button><button className="primary" disabled={busy || !!draft} onClick={() => open(blank())}>+ New prompt</button></div></div>
-    {error && <p className="error-banner" role="alert">{error}</p>}
-    {notice && <p className="notice" role="status">{notice}</p>}
-    {draft && <section className="panel form-panel">
-      <div className="section-head"><div><h2>{draft.revision ? "Edit prompt" : "New prompt"}</h2>{draft.revision && <p className="muted">Revision {draft.revision}</p>}</div></div>
-      <form onSubmit={save}>
-        <fieldset disabled={busy}>
-          <div className="form-grid">
-            <label className="field">Name<input required maxLength={120} value={draft.name} onChange={e => field("name", e.target.value)} placeholder="Morning briefing"/></label>
-            <label className="field">Slug<input required readOnly={!!draft.revision} pattern="[a-z][a-z0-9_]{0,99}" maxLength={100} value={draft.slug} onChange={e => field("slug", e.target.value)} placeholder="morning_briefing"/><small>Stable identifier. Lowercase letters, numbers and underscores.</small></label>
-          </div>
-          <label className="field">Description<input maxLength={500} value={draft.description} onChange={e => field("description", e.target.value)} placeholder="Summarize the morning conditions"/></label>
-          <PromptTemplateField label="Prompt template" disabled={busy} value={draft.template} onChange={value => field("template", value)} placeholder="Today is {{ now() }}. Outdoor temperature: {{ states('sensor.outdoor_temperature') }}." />
-          <label className="prompt-check"><input type="checkbox" checked={draft.mcp_enabled} onChange={e => field("mcp_enabled", e.target.checked)}/> Share this prompt with MCP</label>
-          <p className="muted">Only trusted users should edit templates. Sharing allows enabled MCP tools to read the metadata and render this prompt; the raw template is not exposed.</p>
-          <div className="actions">
-            <button type="button" onClick={() => setDraft(null)}>Close</button>
-            {draft.revision && <button type="button" onClick={() => void action(async () => setHistory(await api<PromptRevision[]>(url(draft.slug) + "/revisions")))}>Revision history</button>}
-            <button className="primary" type="submit">Save prompt</button>
-          </div>
-        </fieldset>
-      </form>
-      {history && <div className="revision-section"><h3>Revision history</h3><p className="muted">Restore content into the editor, then save as a new revision.</p>
-        {history.map(item => <div className="mcp-tool" key={item.revision}><div><strong>Revision {item.revision}</strong><p className="muted">{dateLabel(item.created_at)}</p></div>
-          <button disabled={busy || item.revision === draft.revision} onClick={() => {setDraft({...draft, name:item.name, description:item.description, template:item.template}); setNotice("Revision loaded into editor. Save to restore.");}}>Restore</button></div>)}</div>}
-    </section>}
-    {deleting && <section className="panel confirm" role="alert"><h2>Delete {deleting.name}?</h2><p>Delete this prompt and its revisions. Prompts used by tasks cannot be deleted.</p><div className="actions"><button disabled={busy} onClick={() => setDeleting(null)}>Cancel</button><button className="danger" disabled={busy} onClick={() => void action(async () => {
-      await api<void>(url(deleting.slug), {method: "DELETE"}); setDeleting(null); setNotice("Prompt deleted."); setRefresh(n => n + 1);
-    })}>Delete prompt</button></div></section>}
-    <section className="panel">
-      <div className="section-head"><h2>Saved prompts</h2><button disabled={busy || loading} onClick={() => setRefresh(n => n + 1)}>Refresh</button></div>
-      <label className="field">Search<input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name or slug"/></label>
+      })} aria-label="Export all prompts" title="Export all prompts"><ActionIcon name="export" /></button><button className="primary" disabled={busy || !!draft} onClick={() => open(blank())}><ActionIcon name="add" /> New</button><button disabled={busy || loading} onClick={() => setRefresh(n => n + 1)} aria-label={pt ? "Atualizar" : "Refresh"} title={pt ? "Atualizar" : "Refresh"}><ActionIcon name="refresh" /></button></div></div>
+      <FilterPanel><div className="form-grid"><label className="field">{pt ? "Buscar" : "Search"}<input value={query} onChange={e => {setPage(0); setQuery(e.target.value);}} placeholder="Search name or slug"/></label><label className="field">{pt ? "Compartilhamento MCP" : "MCP sharing"}<select value={sharing} onChange={e => {setPage(0); setSharing(e.target.value);}}><option value="all">{pt ? "Todos" : "All"}</option><option value="shared">{pt ? "Compartilhado" : "Shared"}</option><option value="private">{pt ? "Privado" : "Private"}</option></select></label></div></FilterPanel>
       {loading ? <p className="empty">Loading prompts…</p> : !visible.length ? <p className="empty">{items.length ? "No matching prompts." : "No saved prompts yet."}</p> :
-        <div className="table-wrap"><table><thead><tr><th>Name / slug</th><th>Revision</th><th>MCP</th><th>Actions</th></tr></thead><tbody>
-          {visible.map(item => <tr key={item.slug}><td><strong>{item.name}</strong><span className="schedule">{item.slug}</span>{item.description && <p className="muted">{item.description}</p>}</td><td>{item.revision}</td><td>{item.mcp_enabled ? "Shared" : "Private"}</td><td><div className="row-actions">
-            <button disabled={busy || !!draft} onClick={() => void action(async () => open(await api<Prompt>(url(item.slug))))}>Edit</button>
-            <button disabled={busy || !!draft} className="text-danger" onClick={() => setDeleting(item)}>Delete</button>
+        <div className="table-wrap"><table><thead><tr><SortHeader field="name" label={pt ? "Nome / slug" : "Name / slug"} sorting={sorting}/><SortHeader field="revision" label={pt ? "Revisão" : "Revision"} sorting={sorting}/><SortHeader field="mcp_enabled" label="MCP" sorting={sorting}/><th>{pt ? "Ações" : "Actions"}</th></tr></thead><tbody>
+          {sorted.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(item => <tr key={item.slug}><td><strong>{item.name}</strong><span className="schedule">{item.slug}</span>{item.description && <p className="muted">{item.description}</p>}</td><td>{item.revision}</td><td>{item.mcp_enabled ? "Shared" : "Private"}</td><td><div className="row-actions">
+            <button disabled={busy || !!draft} onClick={() => void action(async () => open(await api<Prompt>(url(item.slug))))} title={pt ? "Editar" : "Edit"} aria-label={pt ? "Editar" : "Edit"}><ActionIcon name="edit" /></button>
+            <button disabled={busy || !!draft} className="text-danger" onClick={() => setDeleting(item)} title={pt ? "Excluir" : "Delete"} aria-label={pt ? "Excluir" : "Delete"}><ActionIcon name="delete" /></button>
           </div></td></tr>)}</tbody></table></div>}
+      {visible.length > pageSize && <div className="pagination"><button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{pt ? "Anterior" : "Previous"}</button><span>{pt ? "Página" : "Page"} {currentPage + 1} / {totalPages}</span><button disabled={currentPage + 1 >= totalPages} onClick={() => setPage(currentPage + 1)}>{pt ? "Próxima" : "Next"}</button></div>}
     </section>
   </>;
 }

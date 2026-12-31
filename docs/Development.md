@@ -78,3 +78,13 @@ bridge transport. A live Home Assistant OS installation and HACS installation
 remain required for end-to-end validation.
 
 GitHub Actions runs these app, frontend and integration checks on main and develop. Home Assistant/HACS release validation is a separate gate.
+
+
+### Panel navigation and appearance
+
+The sidebar groups pages and can be collapsed on desktop. Press Cmd+K (macOS) or Ctrl+K to search page names. Language and light, dark, or system appearance can be selected in the sidebar; these preferences are stored locally in the browser.
+
+
+### List sorting and prompt pages
+
+Select a sortable column heading to toggle its direction. Task, memory, execution history, and article ordering happens before the API limit is applied; feed and prompt ordering runs on their complete, bounded lists. Prompts display 20 items per page, with sorting and filtering applied first.

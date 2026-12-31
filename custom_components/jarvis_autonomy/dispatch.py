@@ -211,7 +211,7 @@ class PromptWorker:
         entities = [{"entity_id": state.entity_id, "name": str(state.name or state.entity_id)[:150]} for state in states[:3000]]
         # Refresh native select options on the same cadence as the app catalog.
         async_dispatcher_send(self.hass, SIGNAL_SETTINGS_UPDATED)
-        await self.client.async_request("PUT", "settings/entities", {"entities": entities})
+        await self.client.async_request("PUT", "settings/entities", {"entities": entities, "language": self.hass.config.language})
 
     async def _render(self, template, variables):
         async with self._render_lock:

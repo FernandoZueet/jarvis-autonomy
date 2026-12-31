@@ -27,10 +27,11 @@ def test_crud_and_manual_run(panel):
     assert created.status_code == 201, created.text
     task = created.json()
     path = BASE + "/" + task["id"]
-    assert not task["enabled"] and task["next_run"] is None
+    assert task["enabled"] and task["next_run"] is not None
     assert task["owner_id"] == task["created_by"] == task["updated_by"]
     assert task["definition"]["handler"] == "system.record"
     assert client.get(path).json() == task
+    assert not client.patch(path + "/enabled", json={"enabled": False}).json()["enabled"]
     assert client.post(path + "/runs").status_code == 409
     enabled = client.patch(path + "/enabled", json={"enabled": True}).json()
     assert enabled["enabled"] and enabled["next_run"]
@@ -136,3 +137,33 @@ def test_restart_preserves_tasks_and_bridge_version(tmp_path):
         result = client.get("/api/v1/bridge/status", headers={"Authorization": "Bearer " + "x" * 43})
         assert result.status_code == 200
         assert result.json()["api_version"] == 1 and result.json()["version"] == "0.14.0"
+
+
+def test_task_list_filter_sort_and_pagination(panel):
+    from sqlalchemy import update
+    app, client = panel
+    store = app.state.task_service.store
+    records = []
+    for name, prompt, enabled, next_run in [("Alpha", "weather", True, 1900000200), ("Beta", "weather", True, 1900000100), ("Gamma", "lights", False, None)]:
+        task = client.post(BASE, json={**BODY, "name": name, "prompt": prompt}).json()
+        records.append(task)
+        with store.engine.begin() as conn:
+            conn.execute(update(store.tasks).where(store.tasks.c.id == task["id"]).values(enabled=enabled, next_run=next_run))
+    result = client.get(BASE, params={"sort_next": True, "search": "weather", "enabled": True, "limit": 1}).json()
+    assert [item["definition"]["name"] for item in result] == ["Beta"]
+    result = client.get(BASE, params={"sort_next": True, "search": "weather", "enabled": True, "offset": 1, "limit": 1}).json()
+    assert [item["definition"]["name"] for item in result] == ["Alpha"]
+    result = client.get(BASE, params={"sort_next": True, "after": 1900000150, "before": 1900000300}).json()
+    assert [item["definition"]["name"] for item in result] == ["Alpha"]
+    assert [item["definition"]["name"] for item in client.get(BASE, params={"enabled": False}).json()] == ["Gamma"]
+
+
+def test_task_sorting_applies_before_pagination(panel):
+    _, client = panel
+    for name in ("Zulu", "Alpha", "Mike"):
+        assert client.post(BASE, json={**BODY, "name": name}).status_code == 201
+    first = client.get(BASE, params={"sort_by": "name", "direction": "asc", "limit": 1}).json()
+    second = client.get(BASE, params={"sort_by": "name", "direction": "asc", "limit": 1, "offset": 1}).json()
+    assert [first[0]["definition"]["name"], second[0]["definition"]["name"]] == ["Alpha", "Mike"]
+    assert client.get(BASE, params={"sort_by": "name", "direction": "desc", "limit": 1}).json()[0]["definition"]["name"] == "Zulu"
+    assert client.get(BASE, params={"sort_by": "invalid"}).status_code == 422

@@ -49,7 +49,7 @@ administrator controls the prompt capability in Jarvis Settings.
 
 By default, MCP can create only record-only test tasks. Enable Allow MCP prompt execution in Jarvis Settings and select a conversation agent (see [Native Tasks](Native-Tasks.md)) to allow
 MCP-created prompt tasks. The agent's own tool permissions determine which
-effects may occur. Tasks created through MCP are enabled immediately; tasks created in the panel remain disabled until enabled.
+effects may occur. Tasks created through MCP, the panel or the native API are enabled immediately.
 
 Prompt permission is checked at creation and each dispatch. Switching off Allow MCP prompt execution blocks subsequent MCP-owned
 prompt dispatches. Already started effects cannot necessarily be canceled.

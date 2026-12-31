@@ -60,7 +60,7 @@ The worker checks the configured destination at execution time. No arbitrary ser
 The worker polls every five seconds, waits up to 45 seconds for the agent,
 and the scheduler caps the total handoff at 60 seconds. Missing/unavailable
 agents are not silently replaced. A timeout does not undo external effects.
-A lost response is not replayed. Tasks created in the panel or through the native API are disabled by default; MCP-created tasks are enabled immediately. The
+A lost response is not replayed. Tasks created in the panel, through the native API, or through MCP are enabled immediately. The
 shared Ingress panel is not a role-based authorization system: configuring an
 agent permits authorized panel users to schedule prompts through that agent.
 MCP-created prompts require additional opt-in (see [MCP Tools](MCP-Tools.md)).

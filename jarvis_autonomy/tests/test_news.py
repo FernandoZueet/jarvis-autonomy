@@ -285,3 +285,22 @@ def test_new_feed_defaults():
     from jarvis_api.news.models import FeedInput
     feed = FeedInput(name="Example", url=URL)
     assert feed.retention_days == 1 and feed.mcp_enabled is True
+
+
+def test_article_sorting_applies_before_pagination(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path))
+    with TestClient(app, client=("172.30.32.2", 1234)) as client:
+        feed = client.post("/api/v1/news/feeds", headers=PANEL,
+                           json={"name": "Test", "url": URL, "enabled": False}).json()
+        with app.state.engine.begin() as conn:
+            conn.execute(text("UPDATE news_feeds SET enabled=1 WHERE id=:id"), {"id": feed["id"]})
+            snapshot = dict(conn.execute(text("SELECT * FROM news_feeds WHERE id=:id"), {"id": feed["id"]}).mappings().one())
+        entries = [{"fingerprint": str(i) * 64, "title": title, "link": None, "summary": "", "published_at": None}
+                   for i, title in enumerate(("Zulu", "Alpha", "Mike"), 1)]
+        app.state.news.store.finish_poll(snapshot, entries=entries)
+        path = "/api/v1/news/articles"
+        params = {"sort_by": "title", "direction": "asc", "limit": 1}
+        assert client.get(path, headers=PANEL, params=params).json()[0]["title"] == "Alpha"
+        assert client.get(path, headers=PANEL, params={**params, "offset": 1}).json()[0]["title"] == "Mike"
+        assert client.get(path, headers=PANEL, params={**params, "direction": "desc"}).json()[0]["title"] == "Zulu"
+        assert client.get(path, headers=PANEL, params={"sort_by": "invalid"}).status_code == 422

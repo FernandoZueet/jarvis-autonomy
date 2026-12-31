@@ -39,7 +39,7 @@ class MemoryStore:
         with self.store.engine.connect() as conn:
             return self._get(conn, memory_id, int(time.time()), mcp_actor=mcp_actor)
 
-    def list(self, *, query="", category=None, tag=None, limit=20, offset=0, mcp_actor=None):
+    def list(self, *, query="", category=None, tag=None, limit=20, offset=0, mcp_actor=None, sort_by=None, direction="asc"):
         if not 1 <= limit <= MAX_PAGE_SIZE or not 0 <= offset <= MAX_MEMORIES:
             raise ValueError("Invalid pagination")
         if len(query) > 200 or (category is not None and len(category) > 64) or (tag is not None and len(tag) > 32):
@@ -65,6 +65,12 @@ class MemoryStore:
             where.append("memories_fts MATCH :search")
             params["search"] = " AND ".join('"' + word + '"' for word in terms)
             order = "bm25(memories_fts),m.updated_at DESC,m.id"
+        if sort_by is not None:
+            columns = {"title": "m.title COLLATE NOCASE", "category": "m.category COLLATE NOCASE",
+                       "mcp_enabled": "m.mcp_enabled", "updated_at": "m.updated_at"}
+            if sort_by not in columns or direction not in ("asc", "desc"):
+                raise ValueError("Invalid sort")
+            order = f"{columns[sort_by]} {direction.upper()},m.id"
         sql = f"SELECT m.* FROM {source} WHERE {' AND '.join(where)} ORDER BY {order} LIMIT :limit OFFSET :offset"
         with self.store.engine.connect() as conn:
             return [self._model(row) for row in conn.execute(text(sql), params).mappings()]

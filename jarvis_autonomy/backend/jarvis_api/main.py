@@ -55,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _app.state.settings_lock = Lock()
         _app.state.policy_lock = Lock()
         _app.state.entity_catalog = (0.0, [])
+        _app.state.home_assistant_language = None
         _app.state.runtime_policy = await to_thread(initialize_policy, engine, config)
         _app.state.connection_config = {"bridge_configured": bool(config.status_tokens),
             "task_configured": bool(config.task_token), "mcp_configured": bool(config.mcp_token)}

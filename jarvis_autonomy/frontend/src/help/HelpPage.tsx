@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { useLanguage } from "../i18n/Language";
+import { HelpPagePt } from "./HelpPagePt";
 import "./help.css";
 import { promptAttributeExample, promptNameExample } from "../editor/PromptTemplateField";
 
@@ -13,6 +15,17 @@ const topics: { id: Topic; title: string; detail: string }[] = [
   { id: "settings", title: "Settings", detail: "Defaults & limits" },
   { id: "security", title: "Safety & troubleshooting", detail: "Permissions & limits" },
 ];
+
+const topicsPt: Record<Topic, {title: string; detail: string}> = {
+  setup: {title: "Conectar Home Assistant", detail: "Conexões e descoberta"},
+  tasks: {title: "Tarefas", detail: "Agendamentos e destinos"},
+  prompts: {title: "Prompts", detail: "Editor Jinja e exemplos"},
+  memory: {title: "Memórias", detail: "Contexto persistente"},
+  news: {title: "Notícias e feeds", detail: "Coleta, leitura e limpeza"},
+  mcp: {title: "Ferramentas MCP", detail: "Módulos e acesso do agente"},
+  settings: {title: "Configurações", detail: "Padrões e limites"},
+  security: {title: "Segurança e solução de problemas", detail: "Permissões e limites"},
+};
 
 function Snippet({ label, value }: { label: string; value: string }) {
   const [status, setStatus] = useState("");
@@ -159,12 +172,13 @@ function McpGuide() {
 function TasksGuide() {
   return <>
     <Section title="Choose when a task runs">
+      <p>Filter tasks by text, status and next-execution dates. The next executions appear first; tasks without a next execution appear last. Leaving a page closes its open editor and returning refreshes the list.</p>
       <div className="help-card-grid">
         <div><strong>Once</strong><p>Run at a single date and time.</p></div>
         <div><strong>Interval</strong><p>Repeat every fixed number of seconds (minimum 60).</p></div>
         <div><strong>Cron</strong><p>Five numeric fields and an IANA time zone.</p><code>0 8 * * *</code><small>Every day at 8 AM.</small></div>
       </div>
-      <p>Completed one-time tasks are deleted after their retention period (one day by default); recurring, failed and legacy tasks without a retention setting are retained.</p><p>Enter plain text or Jinja directly in the Tasks editor, with entity autocomplete. Use state_attr() to read a saved prompt sensor property (see Prompts). Existing saved-prompt tasks remain readable and are copied to direct text when edited. Without either, the task records a test run without invoking AI. Tasks created in the panel are disabled until enabled separately; MCP-created tasks are enabled immediately.</p>
+      <p>Completed one-time tasks are deleted after their retention period (one day by default); recurring, failed and legacy tasks without a retention setting are retained.</p><p>Enter plain text or Jinja directly in the Tasks editor, with entity autocomplete. Use state_attr() to read a saved prompt sensor property (see Prompts). Existing saved-prompt tasks remain readable and are copied to direct text when edited. Without either, the task records a test run without invoking AI. Tasks created in the panel, through the native API, or through MCP are enabled immediately.</p>
     </Section>
     <Section title="Choose what happens at execution">
       <div className="help-destinations">
@@ -182,7 +196,7 @@ function TasksGuide() {
 function MemoryGuide() {
   return <>
     <Section title="Memory: save information for later">
-      <p>Store a title, plain-text content, optional category, tags and expiry. Search across them without another AI service. Export memories to JSON or import an archive; duplicates and expired memories are skipped, and imported memories are private.</p>
+      <p>Store a title, plain-text content, optional category, tags and expiry. Search across them without another AI service. Use the import dialog to choose a JSON archive, or export memories to JSON; duplicates and expired memories are skipped, and imported memories are private.</p>
       <div className="help-card-grid">
         <div><h3>Sharing defaults</h3><p>Records created by MCP are shared automatically. Records created in the panel or native actions are private by default; you can change sharing later.</p></div>
         <div><h3>Explicit retrieval</h3><p>Memory is not automatically inserted into the AI context or treated as instructions.</p></div>
@@ -258,13 +272,17 @@ function SecurityGuide() {
 
 export function HelpPage() {
   const [topic, setTopic] = useState<Topic>("prompts");
+  const pt = useLanguage() === "pt-BR";
   return <div className="help-page">
-    <div className="page-heading"><div><h1>Help &amp; guides</h1><p className="muted">Connect your assistant, build reusable prompts and control autonomous execution.</p></div></div>
+    <div className="page-heading"><div><h1>{pt ? "Ajuda e guias" : "Help & guides"}</h1><p className="muted">{pt ? "Conecte seu assistente, crie prompts reutilizáveis e controle a execução autônoma." : "Connect your assistant, build reusable prompts and control autonomous execution."}</p></div></div>
+    <p className="panel">{pt ? "Use ⌘K ou Ctrl+K para buscar páginas. Na barra lateral, escolha a aparência clara, escura ou do sistema e o idioma. No desktop, use a seta ao lado do nome para recolher o menu." : "Use ⌘K or Ctrl+K to search pages. In the sidebar, choose light, dark or system appearance and the language. On desktop, use the arrow beside the name to collapse navigation."}</p>
+    <p className="panel">{pt ? "Nas tabelas, selecione o cabeçalho de uma coluna para ordenar; selecione novamente para inverter. Os prompts são exibidos em páginas de 20 itens." : "Select a table column heading to sort, then select it again to reverse the order. Prompts appear in pages of 20."}</p>
     <div className="help-layout">
-      <div className="help-nav" role="group" aria-label="Help topics">
-        {topics.map(item => <button key={item.id} aria-pressed={topic === item.id} onClick={() => setTopic(item.id)}><strong>{item.title}</strong><small>{item.detail}</small></button>)}
+      <div className="help-nav" role="group" aria-label={pt ? "Tópicos de ajuda" : "Help topics"}>
+        {topics.map(item => <button key={item.id} aria-pressed={topic === item.id} onClick={() => setTopic(item.id)}><strong>{pt ? topicsPt[item.id].title : item.title}</strong><small>{pt ? topicsPt[item.id].detail : item.detail}</small></button>)}
       </div>
       <div className="help-content" key={topic}>
+        {pt ? <HelpPagePt topic={topic} /> : <>
         {topic === "prompts" && <PromptGuide />}
         {topic === "setup" && <SetupGuide />}
         {topic === "tasks" && <TasksGuide />}
@@ -273,6 +291,7 @@ export function HelpPage() {
         {topic === "mcp" && <McpGuide />}
         {topic === "settings" && <SettingsGuide />}
         {topic === "security" && <SecurityGuide />}
+        </>}
       </div>
     </div>
   </div>;

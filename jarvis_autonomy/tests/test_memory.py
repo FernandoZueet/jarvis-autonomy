@@ -144,3 +144,14 @@ def test_memory_archive_roundtrip_and_duplicates(tmp_path):
         assert item["content"] == original["content"]
         assert item["mcp_enabled"] is False and item["origin"] == "human"
         assert client.post(BASE + "/import", headers=PANEL, json={"version": 2, "memories": []}).status_code == 422
+
+
+def test_memory_sorting_applies_before_pagination(tmp_path):
+    with client_for(tmp_path) as client:
+        for title in ("Zulu", "Alpha", "Mike"):
+            create(client, title=title)
+        params = {"sort_by": "title", "direction": "asc", "limit": 1}
+        assert client.get(BASE, headers=PANEL, params=params).json()[0]["title"] == "Alpha"
+        assert client.get(BASE, headers=PANEL, params={**params, "offset": 1}).json()[0]["title"] == "Mike"
+        assert client.get(BASE, headers=PANEL, params={**params, "direction": "desc"}).json()[0]["title"] == "Zulu"
+        assert client.get(BASE, headers=PANEL, params={"sort_by": "invalid"}).status_code == 422

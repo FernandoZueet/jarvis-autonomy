@@ -1,4 +1,4 @@
-.help-page{--help-surface:#142128;--help-accent-bg:#25364b}
+.help-page{--help-accent-bg:var(--accent-surface)}
 .help-layout{display:grid;grid-template-columns:minmax(160px,203px) minmax(0,1fr);gap:20px;align-items:start}
 .help-nav{display:grid;gap:6px;position:sticky;top:16px}
 .help-nav button{text-align:left;white-space:normal;background:transparent;padding:12px;border-color:var(--line);line-height:1.35}
@@ -49,3 +49,15 @@
 .help-faq details p{margin:10px 0 0;color:var(--muted)}
 @media(max-width:1000px){.help-layout{grid-template-columns:1fr;gap:14px}.help-nav{position:static;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.help-nav button{padding:10px}}
 @media(max-width:570px){.help-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.help-nav button{font-size:13px;padding:9px}.help-nav button small{font-size:11px}.help-flow{grid-template-columns:1fr;gap:5px}.help-arrow{justify-self:center;transform:rotate(90deg)}.help-tool{grid-template-columns:1fr;gap:3px}.help-steps>li{grid-template-columns:25px minmax(0,1fr);gap:8px}.help-steps>li:before{height:25px}.help-steps>li:not(:last-child):after{left:12px;top:31px}.help-section h2{font-size:18px}}
+
+/* Help content follows the selected theme instead of fixed dark colors. */
+.help-page{--help-accent-bg:var(--accent-surface)}
+.help-nav button[aria-pressed=true]{background:var(--help-accent-bg);border-color:var(--accent);color:var(--accent-text)}
+.help-section code{color:var(--accent-text)}
+.help-flow>div,.help-steps>li:before,.help-tag{border-color:var(--line)}
+.help-flow-label,.help-arrow,.help-steps>li:before,.help-tag,.help-note>strong{color:var(--accent-text)}
+.help-steps>li:not(:last-child):after{border-color:var(--line)}
+.help-snippet pre,.help-snippet pre code{color:var(--text)}
+.help-note{background:var(--help-surface);color:var(--text)}
+.help-quote{border-color:var(--line);color:var(--text)}
+.help-faq summary{color:var(--heading)}

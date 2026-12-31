@@ -49,6 +49,7 @@ class CatalogEntity(Model):
 
 class Catalog(Model):
     entities: list[CatalogEntity] = Field(max_length=3000)
+    language: str | None = Field(default=None, max_length=35, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class SettingsStore:
@@ -133,6 +134,7 @@ async def publish_entities(request: Request, _actor: Actor):
         raise HTTPException(403, "Only the native bridge may publish entity metadata")
     catalog = await read_json(request, Catalog, max_body=1_200_000)
     request.app.state.entity_catalog = (time.monotonic(), catalog.entities)
+    request.app.state.home_assistant_language = catalog.language
     return Response(status_code=204)
 
 
@@ -140,7 +142,7 @@ async def publish_entities(request: Request, _actor: Actor):
 async def list_entities(request: Request):
     timestamp, entities = request.app.state.entity_catalog
     connected = bool(timestamp and time.monotonic() - timestamp <= 150)
-    return {"connected": connected, "entities": entities if connected else []}
+    return {"connected": connected, "entities": entities if connected else [], "language": request.app.state.home_assistant_language if connected else None}
 
 
 class RuntimePolicy(Model):

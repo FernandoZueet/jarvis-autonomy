@@ -1,3 +1,5 @@
+import { useLanguage } from "../i18n/Language";
+import { Modal, ModalFooter } from "../components/Modal";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { PromptTemplateField } from "../editor/PromptTemplateField";
@@ -14,6 +16,8 @@ function localDate(value: Date): string {
 export function TaskForm({ task, busy, onSave, onCancel }: {
   task?: Task; busy: boolean; onSave: (input: TaskInput) => void; onCancel: () => void;
 }) {
+  const pt = useLanguage() === "pt-BR";
+  const t = (en: string, br: string) => pt ? br : en;
   const defaults = useDefaults();
   const initial = task?.definition;
   const schedule = initial?.schedule;
@@ -53,73 +57,72 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
-    if (!defaults?.conversation_agent) { setFormError("Choose a default conversation agent in Settings before saving."); return; }
-    if (!name.trim()) { setFormError("Enter a task name."); return; }
+    if (!defaults?.conversation_agent) { setFormError(t("Choose a default conversation agent in Settings before saving.", "Selecione um agente de conversa padrão em Configurações antes de salvar.")); return; }
+    if (!name.trim()) { setFormError(t("Enter a task name.", "Informe o nome da tarefa.")); return; }
     let next: Schedule;
     if (kind === "once") {
       const parsed = new Date(at);
-      if (!Number.isFinite(parsed.getTime())) { setFormError("Enter a valid date and time."); return; }
+      if (!Number.isFinite(parsed.getTime())) { setFormError(t("Enter a valid date and time.", "Informe uma data e hora válidas.")); return; }
       // Preserve an existing unchanged instant (including a DST overlap).
       next = { kind, at: schedule?.kind === "once" && at === localDate(new Date(schedule.at)) ? schedule.at : parsed.toISOString() };
     } else if (kind === "interval") {
       const number = Number(seconds);
       if (!Number.isInteger(number) || number < 60 || number > 31536000) {
-        setFormError("Enter an interval from 60 to 31,536,000 seconds."); return;
+        setFormError(t("Enter an interval from 60 to 31,536,000 seconds.", "Informe um intervalo de 60 a 31.536.000 segundos.")); return;
       }
       next = { kind, seconds: number };
     } else {
       next = { kind, expression: expression.trim(), timezone: timezone.trim() };
     }
     const retentionDays = Number(retention);
-    if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 3650) { setFormError("Retention must be between 1 and 3650 days."); return; }
+    if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 3650) { setFormError(t("Retention must be between 1 and 3650 days.", "A retenção deve ser de 1 a 3.650 dias.")); return; }
     if (legacyStatus !== "ready") return;
-    if (target === "__retired_ai_task__") { setFormError("Choose a new conversation agent for this retired destination."); return; }
-    if (Array.from(prompt).length > 8000) { setFormError("Prompt template must not exceed 8000 characters."); return; }
-    if (target && !prompt.trim()) { setFormError("A destination requires a prompt."); return; }
+    if (target === "__retired_ai_task__") { setFormError(t("Choose a new conversation agent for this retired destination.", "Selecione um agente de conversa para substituir o destino antigo.")); return; }
+    if (Array.from(prompt).length > 8000) { setFormError(t("Prompt template must not exceed 8000 characters.", "O texto do prompt não pode ultrapassar 8.000 caracteres.")); return; }
+    if (target && !prompt.trim()) { setFormError(t("A destination requires a prompt.", "O destino exige um prompt.")); return; }
     const jinja = ["{{", "{%", "{#"].some(marker => prompt.includes(marker));
-    if (!jinja && prompt.trim().length > 3000) { setFormError("Plain text must not exceed 3000 characters."); return; }
+    if (!jinja && prompt.trim().length > 3000) { setFormError(t("Plain text must not exceed 3000 characters.", "O texto simples não pode ultrapassar 3.000 caracteres.")); return; }
     const source: Partial<TaskInput> = prompt.trim() ? {prompt: prompt.trim()} : {};
     onSave({ name: name.trim(), schedule: next, misfire, retention_days: retentionDays, ...source,
       ...(target ? {target} : {}) });
   }
 
-  return <section className="panel form-panel" aria-labelledby="form-title">
-    <div className="section-head"><div><h2 id="form-title">{task ? "Edit task" : "New task"}</h2><p className="muted">Schedule a prompt for an approved AI destination.</p></div></div>
-    <form onSubmit={submit}>
+  return <Modal title={task ? t("Edit task", "Editar tarefa") : t("New task", "Nova tarefa")} onClose={onCancel}>
+    <p className="muted">{t("Schedule a prompt for an approved AI destination.", "Agende um prompt para um destino de IA autorizado. ").trim()}</p>
+    <form onSubmit={submit} id="task-editor-form">
       <fieldset disabled={busy}>
-        {!defaults?.conversation_agent && <div className="error-banner" role="status">Select a default conversation agent before saving. <button type="button" onClick={() => window.dispatchEvent(new Event("jarvis-open-settings"))}>Choose agent</button></div>}
-        <label className="field">Name<input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Morning check" /></label>
-        <label className="field">Destination<select value={target} onChange={e => setTarget(e.target.value)}>
+        {!defaults?.conversation_agent && <div className="error-banner" role="status">Select a default conversation agent before saving. <button type="button" onClick={() => window.dispatchEvent(new Event("jarvis-open-settings"))}>{t("Choose agent", "Escolher agente ").trim()}</button></div>}
+        <label className="field">{t("Name", "Nome ").trim()}<input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Morning check" /></label>
+        <label className="field">{t("Destination", "Destino ").trim()}<select value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">Default conversation agent{inventory.default_agent ? " · " + inventory.default_agent : ""}</option>
           {target === "__retired_ai_task__" && <option value="__retired_ai_task__" disabled>Choose a conversation agent (retired destination)</option>}
           {target && target !== "__retired_ai_task__" && !inventory.targets.includes(target) && <option value={target}>{target} (not currently available)</option>}
           <optgroup label="Process with conversation agent">{inventory.targets.filter(id => id.startsWith("conversation.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
-        </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Choose a conversation agent."}</small></label>
+        </select><small>{inventoryError || !inventory.targets.length ? t("Choose destinations in Jarvis Settings.", "Escolha os destinos nas configurações do Jarvis.") : t("Choose a conversation agent.", "Escolha um agente de conversa.")}</small></label>
         {(retiredAiTarget || retiredSatellite || schedule?.kind === "state") && <p className="muted">This task uses a retired destination or schedule. Choose a supported destination and schedule before enabling it.</p>}
         <PromptTemplateField task maxLength={8000} label="AI prompt" value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." />
-        {legacyStatus === "loading" && <p className="muted" role="status">Loading the previous saved prompt…</p>}
-        {legacyStatus === "error" && <p className="error" role="alert">Unable to load the previous saved prompt. Cancel and try again.</p>}
+        {legacyStatus === "loading" && <p className="muted" role="status">{t("Loading the previous saved prompt…", "Carregando o prompt salvo anteriormente… ").trim()}</p>}
+        {legacyStatus === "error" && <p className="error" role="alert">{t("Unable to load the previous saved prompt. Cancel and try again.", "Não foi possível carregar o prompt anterior. Cancele e tente novamente. ").trim()}</p>}
         {legacySlug && legacyStatus === "ready" && <p className="muted">Saving copies the current template into this task. Future edits to the saved prompt will not affect this copy.</p>}
-        <label className="field">Schedule<select value={kind} onChange={e => setKind(e.target.value as Exclude<Schedule["kind"], "state">)}>
-          <option value="interval">Recurring interval</option><option value="once">One time</option><option value="cron">Cron expression</option>
+        <label className="field">{t("Schedule", "Agendamento ").trim()}<select value={kind} onChange={e => setKind(e.target.value as Exclude<Schedule["kind"], "state">)}>
+          <option value="interval">{t("Recurring interval", "Intervalo recorrente ").trim()}</option><option value="once">{t("One time", "Uma vez ").trim()}</option><option value="cron">{t("Cron expression", "Expressão cron ").trim()}</option>
         </select></label>
-        {kind === "interval" && <label className="field">Interval in seconds<input type="number" required min={60} max={31536000} step={1} value={seconds} onChange={e => setSeconds(e.target.value)} />
+        {kind === "interval" && <label className="field">{t("Interval in seconds", "Intervalo em segundos ").trim()}<input type="number" required min={60} max={31536000} step={1} value={seconds} onChange={e => setSeconds(e.target.value)} />
           <small>60 = 1 minute · 3600 = 1 hour · 86400 = 1 day</small></label>}
         {kind === "once" && <label className="field">Date and time (your browser's timezone)<input type="datetime-local" step={1} required value={at} onChange={e => setAt(e.target.value)} /></label>}
         {kind === "cron" && <div className="form-grid">
-          <label className="field">Cron expression<input required maxLength={100} value={expression} onChange={e => setExpression(e.target.value)} placeholder="0 9 * * *" />
+          <label className="field">{t("Cron expression", "Expressão cron ").trim()}<input required maxLength={100} value={expression} onChange={e => setExpression(e.target.value)} placeholder="0 9 * * *" />
             <small>Minute, hour, day, month, weekday. Five numeric fields.</small></label>
-          <label className="field">Timezone<input required maxLength={100} value={timezone} onChange={e => setTimezone(e.target.value)} placeholder="America/Sao_Paulo" />
+          <label className="field">{t("Timezone", "Fuso horário ").trim()}<input required maxLength={100} value={timezone} onChange={e => setTimezone(e.target.value)} placeholder="America/Sao_Paulo" />
             <small>IANA timezone, e.g. America/Sao_Paulo.</small></label>
         </div>}
-        <label className="field">Retention after completion (days)<input type="number" min={1} max={3650} step={1} required value={retention} onChange={e => setRetention(e.target.value)} /><small>Completed one-time tasks and their history are removed after this period. Recurring tasks are kept.</small></label>
-        <label className="field">Missed executions<select value={misfire} onChange={e => setMisfire(e.target.value as TaskInput["misfire"])}>
-          <option value="skip">Skip when late (recommended)</option><option value="run_once">Run once if less than 24 hours late</option>
+        <label className="field">{t("Retention after completion (days)", "Retenção após conclusão (dias) ").trim()}<input type="number" min={1} max={3650} step={1} required value={retention} onChange={e => setRetention(e.target.value)} /><small>{t("Completed one-time tasks and their history are removed after this period. Recurring tasks are kept.", "Tarefas únicas concluídas e seu histórico são removidos após esse período. Tarefas recorrentes são mantidas. ").trim()}</small></label>
+        <label className="field">{t("Missed executions", "Execuções perdidas ").trim()}<select value={misfire} onChange={e => setMisfire(e.target.value as TaskInput["misfire"])}>
+          <option value="skip">{t("Skip when late (recommended)", "Ignorar quando atrasada (recomendado) ").trim()}</option><option value="run_once">{t("Run once if less than 24 hours late", "Executar uma vez se o atraso for menor que 24 horas ").trim()}</option>
         </select></label>
         {formError && <p className="error" role="alert">{formError}</p>}
-        {!task && <p className="muted">New tasks are disabled until you enable them.</p>}
-        <div className="actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={legacyStatus !== "ready" || !defaults?.conversation_agent}>{busy ? "Saving…" : "Save task"}</button></div>
+        <ModalFooter><button type="button" disabled={busy} onClick={onCancel}>{t("Cancel", "Cancelar ").trim()}</button><button className="primary" type="submit" form="task-editor-form" disabled={busy || legacyStatus !== "ready" || !defaults?.conversation_agent}>{busy ? t("Saving…", "Salvando…") : t("Save task", "Salvar tarefa")}</button></ModalFooter>
       </fieldset>
     </form>
-  </section>;
+  </Modal>;
 }

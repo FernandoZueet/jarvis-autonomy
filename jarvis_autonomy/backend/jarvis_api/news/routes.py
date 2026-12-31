@@ -1,6 +1,6 @@
 """Authenticated news API for the panel and Home Assistant integration."""
 from asyncio import to_thread
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
@@ -49,10 +49,12 @@ async def articles(request: Request, _actor: Actor,
                    feed_id: UUID | None = None,
                    unread: bool = False, favorites: bool = False,
                    limit: Annotated[int, Query(ge=1, le=100)] = 20,
-                   offset: Annotated[int, Query(ge=0, le=25000)] = 0):
+                   offset: Annotated[int, Query(ge=0, le=25000)] = 0,
+                   sort_by: Literal["discovered_at", "published_at", "title", "feed_name", "read", "favorite"] = "discovered_at",
+                   direction: Literal["asc", "desc"] = "desc"):
     return await to_thread(request.app.state.news.store.list_articles, query=query,
                            feed_id=str(feed_id) if feed_id else None, unread=unread, favorites=favorites,
-                           limit=limit, offset=offset)
+                           limit=limit, offset=offset, sort_by=sort_by, direction=direction)
 
 
 @router.get("/articles/{article_id}")

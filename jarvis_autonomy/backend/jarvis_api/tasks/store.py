@@ -3,7 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from uuid import uuid4
 
-from sqlalchemy import MetaData, Table, select, update, delete, insert, func, text
+from sqlalchemy import MetaData, Table, select, update, delete, insert, func, text, or_
 from sqlalchemy.engine import Engine
 
 from .models import Interval, Run, Task, TaskDefinition, StateEvent, StateTrigger, retired_ai_task, RETIRED_AI_TASK_ERROR
@@ -62,14 +62,34 @@ class TaskStore:
         with self.engine.connect() as conn:
             return self._get(conn, task_id)
 
-    def list(self, *, limit: int = 100, offset: int = 0, owner_id: str | None = None) -> list[Task]:
+    def list(self, *, limit: int = 100, offset: int = 0, owner_id: str | None = None, search: str = "", enabled: bool | None = None, after: int | None = None, before: int | None = None, sort_next: bool = False, sort_by: str | None = None, direction: str = "asc") -> list[Task]:
         if not 1 <= limit <= 200 or offset < 0:
             raise ValueError("Invalid pagination")
         with self.engine.connect() as conn:
             query = select(self.tasks)
             if owner_id is not None:
                 query = query.where(self.tasks.c.owner_id == owner_id)
-            rows = conn.execute(query.order_by(self.tasks.c.created_at, self.tasks.c.id)
+            if search:
+                query = query.where(or_(
+                    func.lower(func.json_extract(self.tasks.c.definition, "$.name")).contains(search.lower(), autoescape=True),
+                    func.lower(func.coalesce(func.json_extract(self.tasks.c.definition, "$.payload.prompt"), "")).contains(search.lower(), autoescape=True)))
+            if enabled is not None:
+                query = query.where(self.tasks.c.enabled.is_(enabled))
+            if after is not None:
+                query = query.where(self.tasks.c.next_run >= after)
+            if before is not None:
+                query = query.where(self.tasks.c.next_run < before)
+            columns = {"name": func.lower(func.json_extract(self.tasks.c.definition, "$.name")),
+                       "enabled": self.tasks.c.enabled, "next_run": self.tasks.c.next_run}
+            if sort_by is not None:
+                if sort_by not in columns or direction not in ("asc", "desc"):
+                    raise ValueError("Invalid sort")
+                column = columns[sort_by]
+                order = ((self.tasks.c.next_run.is_(None),) if sort_by == "next_run" else ()) + (
+                    column.desc() if direction == "desc" else column.asc(), self.tasks.c.id)
+            else:
+                order = (self.tasks.c.next_run.is_(None), self.tasks.c.next_run, self.tasks.c.id) if sort_next else (self.tasks.c.created_at, self.tasks.c.id)
+            rows = conn.execute(query.order_by(*order)
                                 .limit(limit).offset(offset)).mappings()
             return [Task.model_validate(dict(row)) for row in rows]
 
@@ -331,12 +351,16 @@ class TaskStore:
                 self._prune(conn, task_id)
             return result.rowcount
 
-    def history(self, task_id: str, *, limit: int = 50, offset: int = 0) -> list[Run]:
+    def history(self, task_id: str, *, limit: int = 50, offset: int = 0, sort_by: str = "started_at", direction: str = "desc") -> list[Run]:
         if not 1 <= limit <= HISTORY_LIMIT or offset < 0:
             raise ValueError("Invalid pagination")
         with self.engine.connect() as conn:
             self._get(conn, task_id)
+            columns = {name: self.runs.c[name] for name in ("started_at", "scheduled_at", "status", "finished_at")}
+            if sort_by not in columns or direction not in ("asc", "desc"):
+                raise ValueError("Invalid sort")
+            column = columns[sort_by]
             rows = conn.execute(select(self.runs).where(self.runs.c.task_id == task_id)
-                .order_by(self.runs.c.started_at.desc(), self.runs.c.id.desc())
+                .order_by(column.is_(None), column.desc() if direction == "desc" else column.asc(), self.runs.c.id.desc())
                 .limit(limit).offset(offset)).mappings()
             return [Run.model_validate(dict(row)) for row in rows]

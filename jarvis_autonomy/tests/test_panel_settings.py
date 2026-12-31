@@ -1,5 +1,6 @@
 from dataclasses import replace
 from pathlib import Path
+import time
 from fastapi.testclient import TestClient
 
 from jarvis_api.credentials import provision_credentials
@@ -33,8 +34,8 @@ def test_shared_settings_migration_revocation_and_policy(tmp_path):
         settings = client.put("/api/v1/bridge/settings",headers=bridge,json=initial).json()
         assert settings["revision"] == 1 and settings["templates_enabled"] is True
         assert client.put("/api/v1/bridge/settings",headers=bridge,json={}).json() == settings
-        assert client.put("/api/v1/bridge/settings/entities",headers=bridge,json={"entities":[{"entity_id":"sensor.temperature","name":"Temperature"}]}).status_code == 204
-        assert client.get("/api/v1/settings/entities",headers=PANEL).json()["connected"]
+        assert client.put("/api/v1/bridge/settings/entities",headers=bridge,json={"language":"pt-BR","entities":[{"entity_id":"sensor.temperature","name":"Temperature"}]}).status_code == 204
+        assert client.get("/api/v1/settings/entities",headers=PANEL).json()["language"] == "pt-BR"
         inventory = {"default_agent":"conversation.jarvis","targets":["conversation.jarvis"],"event_entities":["sensor.temperature"],"templates_enabled":True}
         assert client.put("/api/v1/bridge/dispatch/targets",headers=bridge,json=inventory).status_code == 204
         assert client.patch("/api/v1/settings",headers=PANEL,json={"revision":1,"allowed_event_entities":[]}).status_code == 422
@@ -76,8 +77,16 @@ def test_inline_jinja_handoff_and_plain_text(tmp_path):
             path="/api/v1/tasks/"+task["id"]
             assert client.patch(path+"/enabled",headers=PANEL,json={"enabled":True}).status_code == 200
             import concurrent.futures
+            def run_when_available():
+                # The scheduler may briefly hold its lock while checking for due tasks.
+                for _ in range(100):
+                    response = client.post(path + "/runs", headers=PANEL)
+                    if response.status_code != 409:
+                        return response
+                    time.sleep(0.02)
+                return response
             with concurrent.futures.ThreadPoolExecutor() as pool:
-                future=pool.submit(client.post,path+"/runs",headers=PANEL)
+                future=pool.submit(run_when_available)
                 job=take(client,"/api/v1/bridge/dispatch/next",bridge)
                 assert (job["template"],job["prompt"]) == ((prompt,None) if "{{" in prompt else (None,prompt))
                 assert client.post("/api/v1/bridge/dispatch/"+job["run_id"]+"/result",headers=bridge,json={"ok":True,"output":"OK"}).status_code == 204

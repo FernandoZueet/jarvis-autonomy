@@ -1,5 +1,5 @@
 """Versioned panel API. The bridge token cannot access these routes."""
-from typing import Annotated, TypeVar
+from typing import Annotated, Literal, TypeVar
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -42,8 +42,12 @@ async def read_json(request: Request, cls: type[T], *, max_body: int = MAX_BODY)
 @router.get("")
 async def list_tasks(_actor: Actor, svc: Service,
                      limit: Annotated[int, Query(ge=1, le=200)] = 50,
-                     offset: Annotated[int, Query(ge=0, le=1000)] = 0) -> list[Task]:
-    return await svc.list(limit, offset)
+                     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
+                     search: Annotated[str, Query(max_length=120)] = "",
+                     enabled: bool | None = None, after: int | None = None, before: int | None = None,
+                     sort_next: bool = False, sort_by: Literal["name", "enabled", "next_run"] | None = None,
+                     direction: Literal["asc", "desc"] = "asc") -> list[Task]:
+    return await svc.list(limit, offset, search=search, enabled=enabled, after=after, before=before, sort_next=sort_next, sort_by=sort_by, direction=direction)
 
 
 @router.post("", status_code=201)
@@ -129,8 +133,10 @@ async def delete_task(task_id: UUID, actor: Actor, svc: Service) -> Response:
 @router.get("/{task_id}/runs")
 async def get_history(task_id: UUID, _actor: Actor, svc: Service,
                       limit: Annotated[int, Query(ge=1, le=100)] = 50,
-                      offset: Annotated[int, Query(ge=0, le=100)] = 0) -> list[Run]:
-    return await svc.history(str(task_id), limit, offset)
+                      offset: Annotated[int, Query(ge=0, le=100)] = 0,
+                      sort_by: Literal["started_at", "scheduled_at", "status", "finished_at"] = "started_at",
+                      direction: Literal["asc", "desc"] = "desc") -> list[Run]:
+    return await svc.history(str(task_id), limit, offset, sort_by=sort_by, direction=direction)
 
 
 @router.post("/{task_id}/runs", status_code=201)

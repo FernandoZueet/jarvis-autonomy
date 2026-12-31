@@ -59,8 +59,8 @@ class TaskService:
     def __init__(self, store: TaskStore, scheduler: TaskScheduler):
         self.store, self.scheduler = store, scheduler
 
-    async def list(self, limit: int, offset: int) -> list[Task]:
-        return await to_thread(self.store.list, limit=limit, offset=offset)
+    async def list(self, limit: int, offset: int, **filters) -> list[Task]:
+        return await to_thread(self.store.list, limit=limit, offset=offset, **filters)
 
     async def get(self, task_id: str) -> Task:
         return await to_thread(self.store.get, task_id)
@@ -71,7 +71,7 @@ class TaskService:
             raise TaskConflict("Unknown task action")
         return task
 
-    async def create(self, data: TaskInput, actor: PanelActor, *, enabled: bool = False) -> Task:
+    async def create(self, data: TaskInput, actor: PanelActor, *, enabled: bool = True) -> Task:
         task = await to_thread(self.store.create, data.definition(actor), self.scheduler.now(),
                                enabled=enabled, actor_id=actor.id)
         if enabled:
@@ -107,8 +107,8 @@ class TaskService:
         await to_thread(self.store.delete, task_id, actor_id=actor.id)
         self.scheduler.wake()
 
-    async def history(self, task_id: str, limit: int, offset: int) -> list[Run]:
-        return await to_thread(self.store.history, task_id, limit=limit, offset=offset)
+    async def history(self, task_id: str, limit: int, offset: int, **sorting) -> list[Run]:
+        return await to_thread(self.store.history, task_id, limit=limit, offset=offset, **sorting)
 
     async def run(self, task_id: str, actor: PanelActor) -> Run:
         existing = await self._authorized_task(task_id, actor)

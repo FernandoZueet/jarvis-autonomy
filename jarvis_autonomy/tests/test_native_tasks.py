@@ -36,7 +36,7 @@ def test_tokens_and_shared_panel_permissions(tmp_path):
         assert client.post(BASE, json={**BODY, "script": "lock.unlock"}, headers=headers).status_code == 422
         task = client.post(BASE, json=BODY, headers=headers).json()
         path = "/api/v1/tasks/" + task["id"]
-        assert not task["enabled"] and task["definition"]["handler"] == "ha.prompt"
+        assert task["enabled"] and task["next_run"] is not None and task["definition"]["handler"] == "ha.prompt"
         assert client.patch(path + "/enabled", json={"enabled": True}, headers=panel).status_code == 200
         assert client.put(BASE + "/" + task["id"], json={"name": "Convert", "schedule": BODY["schedule"]}, headers=headers).status_code == 409
         assert client.delete(path, headers=panel).status_code == 204

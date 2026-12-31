@@ -1,3 +1,8 @@
+import { useLanguage } from "../i18n/Language";
+import { ActionIcon } from "../components/ActionIcon";
+import { SortHeader, useSorting } from "../components/Sorting";
+import { FilterPanel } from "../components/FilterPanel";
+import { Modal, ModalFooter } from "../components/Modal";
 import { useDefaults } from "../settings/useDefaults";
 import { ImproveDialog } from "../editor/ImproveDialog";
 import { useEffect, useState } from "react";
@@ -41,13 +46,17 @@ function asDraft(memory: Memory): Draft {
 }
 
 export function MemoryPage() {
+  const pt = useLanguage() === "pt-BR";
   const defaults = useDefaults();
   const [items, setItems] = useState<Memory[]>([]);
   const [filter, setFilter] = useState<Search>(emptySearch);
   const [search, setSearch] = useState<Search>(emptySearch);
   const [page, setPage] = useState(0);
+  const sorting = useSorting<"title" | "category" | "mcp_enabled">("title", "asc", () => setPage(0));
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
   const [improveContent, setImproveContent] = useState<string | null>(null);
   const [editing, setEditing] = useState<Memory | null>(null);
   const [deleting, setDeleting] = useState<Memory | null>(null);
@@ -59,13 +68,13 @@ export function MemoryPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    const params = new URLSearchParams({...search, limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE)});
+    const params = new URLSearchParams({...search, limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE), sort_by: sorting.field, direction: sorting.direction});
     api<Memory[]>("memory?" + params, {signal: controller.signal})
       .then(data => { if (!controller.signal.aborted) setItems(data); })
       .catch(err => { if (!controller.signal.aborted) { setItems([]); setError(errorMessage(err)); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [attempt, search, page]);
+  }, [attempt, search, page, sorting.field, sorting.direction]);
 
   function begin(memory?: Memory) {
     setDraft(memory ? asDraft(memory) : emptyDraft);
@@ -140,61 +149,66 @@ export function MemoryPage() {
 
   return <>
     <div className="page-heading">
-      <div><h1>Memory</h1><p className="muted">Store information for future use by you and your AI assistants.</p></div>
-      <div className="actions"><button disabled={saving} onClick={() => void exportMemories()}>Export memories</button><label className="button">Import memories<input type="file" accept="application/json,.json" disabled={saving} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; void importMemories(file); }} /></label><button className="primary" onClick={() => begin()}>New memory</button></div>
+      <div><h1>{pt ? "Memórias" : "Memory"}</h1><p className="muted">{pt ? "Guarde informações para uso futuro por você e seus assistentes de IA." : "Store information for future use by you and your AI assistants."}</p></div>
+
     </div>
     {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError("")}>Dismiss</button></div>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    {draft && <section className="panel">
-      <div className="section-head"><h2>{editing ? "Edit memory" : "New memory"}</h2><button disabled={saving} onClick={close}>Close</button></div>
-      <form onSubmit={save}>
+    {importOpen && <Modal title="Import memories" onClose={() => setImportOpen(false)}>
+      <p>Choose a JSON archive. Existing memories are preserved; duplicates and expired records are skipped. Imported memories are private.</p>
+      <label className="field">JSON file<input type="file" accept="application/json,.json" disabled={saving} onChange={e => setImportFile(e.target.files?.[0] ?? null)} /></label>
+      <ModalFooter><button type="button" disabled={saving} onClick={() => setImportOpen(false)}>{pt ? "Cancelar" : "Cancel"}</button><button className="primary" disabled={saving || !importFile} onClick={() => {const file = importFile; setImportOpen(false); void importMemories(file ?? undefined);}}>{pt ? "Importar" : "Import"}</button></ModalFooter>
+    </Modal>}
+    {draft && <Modal title={editing ? "Edit memory" : "New memory"} onClose={close}>
+      {error && <p className="error-banner" role="alert">{error}</p>}
+      <form onSubmit={save} id="memory-editor-form">
         <fieldset disabled={saving}>
-          <label className="field">Title<input required maxLength={120} value={draft.title} onChange={event => setDraft({...draft, title: event.target.value})}/></label>
+          <label className="field">{pt ? "Título" : "Title"}<input required maxLength={120} value={draft.title} onChange={event => setDraft({...draft, title: event.target.value})}/></label>
           {defaults?.ai_task_entity && <button type="button" onClick={() => setImproveContent(draft.content)}>Improve content with AI</button>}
-          <label className="field">Content<textarea required rows={7} maxLength={4000} value={draft.content} onChange={event => setDraft({...draft, content: event.target.value})}/><small>Up to 4,000 characters and 4 KiB. Content is stored as plain text.</small></label>
+          <label className="field">{pt ? "Conteúdo" : "Content"}<textarea required rows={7} maxLength={4000} value={draft.content} onChange={event => setDraft({...draft, content: event.target.value})}/><small>{pt ? "Até 4.000 caracteres e 4 KiB. O conteúdo é armazenado como texto simples." : "Up to 4,000 characters and 4 KiB. Content is stored as plain text."}</small></label>
           <div className="form-grid">
-            <label className="field">Category<input maxLength={64} value={draft.category} onChange={event => setDraft({...draft, category: event.target.value})} placeholder="e.g. preferences"/></label>
-            <label className="field">Tags<input maxLength={400} value={draft.tags} onChange={event => setDraft({...draft, tags: event.target.value})} placeholder="home, routine"/><small>Separate up to 10 tags with commas.</small></label>
+            <label className="field">{pt ? "Categoria" : "Category"}<input maxLength={64} value={draft.category} onChange={event => setDraft({...draft, category: event.target.value})} placeholder="e.g. preferences"/></label>
+            <label className="field">{pt ? "Etiquetas" : "Tags"}<input title="Separate up to 10 tags with commas" maxLength={400} value={draft.tags} onChange={event => setDraft({...draft, tags: event.target.value})} placeholder="home, routine"/></label>
           </div>
-          <label className="field">Expiration (optional)<input type="datetime-local" value={draft.expiry} onChange={event => setDraft({...draft, expiry: event.target.value})}/><small>Expired memories are no longer available.</small></label>
-          <label className="prompt-check"><input type="checkbox" checked={draft.shared} onChange={event => setDraft({...draft, shared: event.target.checked})}/>Share with MCP tools</label>
-          <div className="actions"><button type="button" onClick={close}>Cancel</button><button type="submit" className="primary">{saving ? "Saving…" : "Save memory"}</button></div>
+          <label className="field">{pt ? "Expiração (opcional)" : "Expiration (optional)"}<input type="datetime-local" value={draft.expiry} onChange={event => setDraft({...draft, expiry: event.target.value})}/><small>{pt ? "Memórias expiradas deixam de ficar disponíveis." : "Expired memories are no longer available."}</small></label>
+          <label className="prompt-check"><input type="checkbox" role="switch" className="toggle-input" checked={draft.shared} onChange={event => setDraft({...draft, shared: event.target.checked})}/>Share with MCP tools</label>
+          <ModalFooter><button type="button" disabled={saving} onClick={close}>{pt ? "Cancelar" : "Cancel"}</button><button type="submit" form="memory-editor-form" disabled={saving} className="primary">{saving ? "Saving…" : "Save memory"}</button></ModalFooter>
         </fieldset>
       </form>
-    </section>}
-    {deleting && <section className="panel confirm">
-      <h2>Delete "{deleting.title}"?</h2><p>This permanently removes the memory.</p>
-      <div className="actions"><button disabled={saving} onClick={() => setDeleting(null)}>Cancel</button><button className="danger" disabled={saving} onClick={remove}>Delete</button></div>
-    </section>}
+    </Modal>}
+    {deleting && <Modal title={`Delete "${deleting.title}"?`} onClose={() => setDeleting(null)}><p>This permanently removes the memory.</p>
+      <ModalFooter><button disabled={saving} onClick={() => setDeleting(null)}>{pt ? "Cancelar" : "Cancel"}</button><button className="danger" disabled={saving} onClick={remove}>{pt ? "Excluir" : "Delete"}</button></ModalFooter>
+    </Modal>}
     <section className="panel">
-      <div className="section-head"><h2>Saved memories</h2><button disabled={loading} onClick={() => setAttempt(a => a + 1)}>Refresh</button></div>
-      <form onSubmit={event => { event.preventDefault(); setError(""); setSearch({...filter}); setPage(0); }}>
+      <div className="section-head"><h2>{pt ? "Memórias salvas" : "Saved memories"}</h2><div className="list-actions"><button disabled={saving} onClick={() => void exportMemories()} aria-label="Export memories" title="Export memories"><ActionIcon name="export" /></button><button disabled={saving} onClick={() => {setImportFile(null); setImportOpen(true);}} aria-label="Import memories" title="Import memories"><ActionIcon name="import" /></button><button className="primary" onClick={() => begin()}><ActionIcon name="add" /> New</button><button disabled={loading} onClick={() => setAttempt(a => a + 1)} aria-label={pt ? "Atualizar" : "Refresh"} title={pt ? "Atualizar" : "Refresh"}><ActionIcon name="refresh" /></button></div></div>
+      <FilterPanel><form onSubmit={event => { event.preventDefault(); setError(""); setSearch({...filter}); setPage(0); }}>
         <fieldset>
-          <label className="field">Search content<input value={filter.query} maxLength={200} onChange={event => setFilter({...filter, query: event.target.value})} placeholder="Search memories"/></label>
+          <label className="field">{pt ? "Buscar conteúdo" : "Search content"}<input value={filter.query} maxLength={200} onChange={event => setFilter({...filter, query: event.target.value})} placeholder="Search memories"/></label>
           <div className="form-grid">
-            <label className="field">Category<input maxLength={64} value={filter.category} onChange={event => setFilter({...filter, category: event.target.value})}/></label>
+            <label className="field">{pt ? "Categoria" : "Category"}<input maxLength={64} value={filter.category} onChange={event => setFilter({...filter, category: event.target.value})}/></label>
             <label className="field">Tag<input maxLength={32} value={filter.tag} onChange={event => setFilter({...filter, tag: event.target.value})}/></label>
           </div>
-          <div className="actions"><button type="button" onClick={() => {setFilter(emptySearch); setSearch(emptySearch); setPage(0);}}>Clear</button><button type="submit">Search</button></div>
+          <div className="actions"><button type="button" onClick={() => {setFilter(emptySearch); setSearch(emptySearch); setPage(0);}}>{pt ? "Limpar" : "Clear"}</button><button type="submit">{pt ? "Buscar" : "Search"}</button></div>
         </fieldset>
       </form>
-      {loading ? <p className="empty" role="status">Loading memories…</p> : items.length === 0 ? <p className="empty">No memories found.</p> : <>
+      </FilterPanel>
+      {loading ? <p className="empty" role="status">{pt ? "Carregando memórias…" : "Loading memories…"}</p> : items.length === 0 ? <p className="empty">{pt ? "Nenhuma memória encontrada." : "No memories found."}</p> : <>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Memory</th><th>Category & tags</th><th>Access</th><th>Actions</th></tr></thead>
+            <thead><tr><SortHeader field="title" label={pt ? "Memórias" : "Memory"} sorting={sorting}/><SortHeader field="category" label={pt ? "Categoria e tags" : "Category & tags"} sorting={sorting}/><SortHeader field="mcp_enabled" label={pt ? "Acesso" : "Access"} sorting={sorting}/><th>{pt ? "Ações" : "Actions"}</th></tr></thead>
             <tbody>{items.map(memory => <tr key={memory.id}>
               <td><strong className="task-name">{memory.title}</strong><p className="schedule memory-content">{memory.content}</p>
                 {memory.expires_at && <span className="schedule">Expires: {new Date(memory.expires_at * 1000).toLocaleString()}</span>}</td>
               <td>{memory.category || "—"}{memory.tags.length > 0 && <span className="schedule">{memory.tags.join(", ")}</span>}</td>
               <td>{memory.mcp_enabled ? "Shared" : "Private"}<span className="schedule">{memory.origin === "mcp" ? "MCP-created" : "Human-created"}</span></td>
-              <td><div className="row-actions"><button onClick={() => begin(memory)}>Edit</button><button className="text-danger" onClick={() => {close(); setDeleting(memory);}}>Delete</button></div></td>
+              <td><div className="row-actions"><button onClick={() => begin(memory)} title={pt ? "Editar" : "Edit"} aria-label={pt ? "Editar" : "Edit"}><ActionIcon name="edit" /></button><button className="text-danger" onClick={() => {close(); setDeleting(memory);}} title={pt ? "Excluir" : "Delete"} aria-label={pt ? "Excluir" : "Delete"}><ActionIcon name="delete" /></button></div></td>
             </tr>)}</tbody>
           </table>
         </div>
       </>}
       {(page > 0 || items.length === PAGE_SIZE) && <div className="pagination">
-        <button disabled={page === 0 || loading} onClick={() => setPage(p => p - 1)}>Previous</button><span>Page {page + 1}</span>
-        <button disabled={loading || items.length < PAGE_SIZE || page * PAGE_SIZE >= 980} onClick={() => setPage(p => p + 1)}>Next</button>
+        <button disabled={page === 0 || loading} onClick={() => setPage(p => p - 1)}>{pt ? "Anterior" : "Previous"}</button><span>Page {page + 1}</span>
+        <button disabled={loading || items.length < PAGE_SIZE || page * PAGE_SIZE >= 980} onClick={() => setPage(p => p + 1)}>{pt ? "Próxima" : "Next"}</button>
       </div>}
     </section>
     {improveContent !== null && <ImproveDialog source={improveContent} task={false} onApply={value => {setDraft(current => current ? {...current, content: value} : null); setImproveContent(null);}} onClose={() => setImproveContent(null)} />}
