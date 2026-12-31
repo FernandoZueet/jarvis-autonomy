@@ -1,13 +1,13 @@
 # Home Assistant integration
 
 **Development branch, not released.** This phase targets Home Assistant
-2026.12 or newer. The status bridge remains protocol 1. Update both components to 0.11.2. The version floor is a target, not a verified support
+2026.12 or newer. The status bridge remains protocol 1. Update both components to 0.11.3. The version floor is a target, not a verified support
 matrix. Home Assistant OS and HACS installation tests are required before
 merging this implementation to main.
 
 ## Connect the app and integration
 
-Update both components to 0.11.2. Start the app and confirm its discovery in
+Update both components to 0.11.3. Start the app and confirm its discovery in
 Settings > Devices & services. For manual development installation, copy
 only `custom_components/jarvis_autonomy` to the HA configuration directory,
 restart HA and select Add integration > Jarvis Autonomy.
@@ -25,12 +25,10 @@ typed-client fallback.
 
 Without Supervisor, Add integration > Jarvis Autonomy opens manual setup.
 Provide the Jarvis container's HTTP(S) origin (for example,
-`http://jarvis-autonomy:8099` on a shared Docker network) and the two distinct
-Jarvis credentials configured as `JARVIS_BRIDGE_TOKEN` and
-`JARVIS_TASK_TOKEN`. Generate each with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
-These are application-specific credentials, not Home Assistant access tokens.
-Use a protected environment file, set `JARVIS_MODE=development` for a standalone Jarvis container, and persist `/data/jarvis`. Both credentials
-are validated during setup. Use HTTPS for connections outside a trusted
+`http://jarvis-autonomy:8099` on a shared Docker network) and one
+Jarvis integration token configured as `JARVIS_TASK_TOKEN`. Generate it with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+This is an application-specific credential, not a Home Assistant access token.
+Use a protected environment file, set `JARVIS_MODE=development` for a standalone Jarvis container, and persist `/data/jarvis`. The same token authenticates status and native actions and is validated during setup. Older read-only status credentials remain supported. Use HTTPS for connections outside a trusted
 private network. Do not expose the native HTTP API publicly.
 
 Standalone native API access does not replace Supervisor Ingress

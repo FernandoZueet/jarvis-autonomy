@@ -26,6 +26,11 @@ class Settings:
         tokens = [token for token in (self.bridge_token, self.task_token, self.mcp_token) if token]
         if len(tokens) != len(set(tokens)):
             raise ValueError("Capability tokens must be distinct")
+    @property
+    def status_tokens(self) -> tuple[str, ...]:
+        """The native integration credential also grants read-only status."""
+        return tuple(token for token in (self.bridge_token, self.task_token) if token)
+
     @classmethod
     def from_env(cls) -> "Settings":
         mode = os.environ.get("JARVIS_MODE", "ingress")

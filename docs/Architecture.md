@@ -70,7 +70,7 @@ and memory contents as data, not executable Jinja or system instructions.
 Ingress authenticates the panel through Home Assistant and is limited to the
 Supervisor proxy. Other MCP and native-action APIs will require explicit
 authentication, not trust merely because a request is on a local network.
-The development bridge implements an automatically provisioned Bearer credential for read-only status. A distinct automatically provisioned task credential permits native management and one-time prompt handoffs. It is bound to the installation identity. The HA integration calls only the explicitly selected default or permitted conversation agent/satellite. A satellite uses its own pipeline. An optional binary sensor blocks proactive voice conversations. The agent tool permissions determine its effective authority. Do not use the highly privileged Supervisor Core API token by
+The development bridge implements an automatically provisioned Bearer credential for read-only status. A distinct automatically provisioned task credential permits native management, one-time prompt handoffs and read-only status. Standalone setup needs only the task credential. It is bound to the installation identity. The HA integration calls only the explicitly selected default or permitted conversation agent/satellite. A satellite uses its own pipeline. An optional binary sensor blocks proactive voice conversations. The agent tool permissions determine its effective authority. Do not use the highly privileged Supervisor Core API token by
 default without assessing whether a narrower adapter is possible.
 
 The initial database reserves users, roles, permissions, relationships, key

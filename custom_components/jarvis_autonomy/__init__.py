@@ -37,7 +37,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
     client = BridgeClient(
         async_get_clientsession(hass),
         entry.data[CONF_APP_HOST],
-        entry.data[CONF_BRIDGE_TOKEN],
+        entry.data.get(CONF_BRIDGE_TOKEN) or entry.data[CONF_TASK_TOKEN],
     )
     coordinator = JarvisCoordinator(hass, entry, client)
     token = entry.data.get(CONF_TASK_TOKEN) or entry.options.get(CONF_TASK_TOKEN)

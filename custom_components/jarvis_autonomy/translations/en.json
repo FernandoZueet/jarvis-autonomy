@@ -19,10 +19,9 @@
       },
       "manual": {
         "title": "Connect to Jarvis Autonomy",
-        "description": "Enter the Jarvis Autonomy app address and credentials.",
+        "description": "Enter the Jarvis Autonomy app address and integration token.",
         "data": {
           "app_host": "App URL",
-          "bridge_token": "Status token",
           "task_token": "Integration token"
         },
         "data_description": {
@@ -31,10 +30,9 @@
       },
       "manual_reconfigure": {
         "title": "Connect to Jarvis Autonomy",
-        "description": "Enter the Jarvis Autonomy app address and credentials.",
+        "description": "Enter the Jarvis Autonomy app address and integration token.",
         "data": {
           "app_host": "App URL",
-          "bridge_token": "Status token",
           "task_token": "Integration token"
         },
         "data_description": {
@@ -43,10 +41,9 @@
       },
       "manual_reauth": {
         "title": "Connect to Jarvis Autonomy",
-        "description": "Enter the Jarvis Autonomy app address and credentials.",
+        "description": "Enter the Jarvis Autonomy app address and integration token.",
         "data": {
           "app_host": "App URL",
-          "bridge_token": "Status token",
           "task_token": "Integration token"
         },
         "data_description": {
@@ -62,7 +59,7 @@
       "supervisor_unavailable": "Unable to query Supervisor. Check Home Assistant logs.",
       "invalid_discovery_data": "Supervisor returned invalid connection data. Update the app and integration.",
       "ambiguous_discovery": "More than one Jarvis Autonomy connection was found.",
-      "invalid_manual_connection": "Enter a valid HTTP(S) address and two distinct valid tokens."
+      "invalid_manual_connection": "Enter a valid HTTP(S) address and integration token."
     },
     "abort": {
       "already_configured": "This app is already configured.",

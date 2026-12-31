@@ -69,16 +69,13 @@ class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 host = normalize_manual_url(user_input[CONF_APP_HOST])
-                bridge_token = validate_token(user_input[CONF_BRIDGE_TOKEN].strip())
                 task_token = validate_token(user_input[CONF_TASK_TOKEN].strip())
-                if bridge_token == task_token:
-                    raise ValueError("Distinct credentials required")
             except (ValueError, TypeError, KeyError, AttributeError):
                 errors["base"] = "invalid_manual_connection"
             else:
                 try:
                     session = async_get_clientsession(self.hass)
-                    status = await BridgeClient(session, host, bridge_token).async_get_status()
+                    status = await BridgeClient(session, host, task_token).async_get_status()
                     if existing and status.instance_id != existing.unique_id:
                         return self.async_abort(reason="unique_id_mismatch")
                     # Check native credentials before creating an entry that appears
@@ -93,18 +90,16 @@ class JarvisConfigFlow(ConfigFlow, domain=DOMAIN):
                 except BridgeError:
                     errors["base"] = "cannot_connect"
                 else:
-                    data = {CONF_APP_HOST: host, CONF_BRIDGE_TOKEN: bridge_token,
-                            CONF_TASK_TOKEN: task_token, CONF_MANUAL_CONNECTION: True}
+                    data = {CONF_APP_HOST: host, CONF_TASK_TOKEN: task_token, CONF_MANUAL_CONNECTION: True}
                     await self.async_set_unique_id(status.instance_id)
                     if existing:
                         self._abort_if_unique_id_mismatch()
-                        return self.async_update_reload_and_abort(existing, data_updates=data)
+                        return self.async_update_reload_and_abort(existing, data=data)
                     self._abort_if_unique_id_configured()
                     return self.async_create_entry(title="Jarvis Autonomy", data=data)
         address = (user_input or {}).get(CONF_APP_HOST) or (existing.data.get(CONF_APP_HOST) if existing else None)
         schema = vol.Schema({
             vol.Required(CONF_APP_HOST, description={"suggested_value": address or "http://jarvis-autonomy:8099"}): TextSelector(),
-            vol.Required(CONF_BRIDGE_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             vol.Required(CONF_TASK_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
         })
         return self.async_show_form(step_id=step_id, data_schema=schema, errors=errors)

@@ -27,7 +27,7 @@ def test_ingress_health(tmp_path: Path) -> None:
     with TestClient(app, client=("172.30.32.2", 5000)) as client:
         result = client.get("/api/v1/health")
         assert result.status_code == 200
-        assert result.json() == {"status": "ok", "version": "0.11.2", "phase": "autonomy"}
+        assert result.json() == {"status": "ok", "version": "0.11.3", "phase": "autonomy"}
         assert result.headers["x-content-type-options"] == "nosniff"
 
 def test_direct_connection_and_header_spoof_rejected(tmp_path: Path) -> None:
@@ -131,19 +131,18 @@ def test_standalone_container_preserves_configured_credentials(monkeypatch, tmp_
     from jarvis_api import bootstrap
 
     monkeypatch.setenv("JARVIS_MODE", "development")
-    monkeypatch.setenv("JARVIS_BRIDGE_TOKEN", "b"*43)
+    monkeypatch.delenv("JARVIS_BRIDGE_TOKEN", raising=False)
     monkeypatch.setenv("JARVIS_TASK_TOKEN", "t"*43)
     monkeypatch.delenv("SUPERVISOR_SOCKET", raising=False)
     monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
     with patch.object(bootstrap.Path, "exists", return_value=False), patch.object(bootstrap.os, "execvpe") as launch:
         bootstrap.main()
         env = launch.call_args.args[2]
-        assert env["JARVIS_BRIDGE_TOKEN"] == "b"*43
+        assert "JARVIS_BRIDGE_TOKEN" not in env
         assert env["JARVIS_TASK_TOKEN"] == "t"*43
-    settings = Settings(mode="development", data_dir=tmp_path, bridge_token=env["JARVIS_BRIDGE_TOKEN"],
-                        task_token=env["JARVIS_TASK_TOKEN"])
+    settings = Settings(mode="development", data_dir=tmp_path, task_token=env["JARVIS_TASK_TOKEN"])
     with TestClient(create_app(settings), client=("172.18.0.5", 5000)) as client:
-        state = client.get("/api/v1/bridge/status", headers={"Authorization": "Bearer " + "b"*43})
+        state = client.get("/api/v1/bridge/status", headers={"Authorization": "Bearer " + "t"*43})
         assert state.status_code == 200
         native = {"Authorization": "Bearer " + "t"*43, "X-Jarvis-Instance": state.json()["instance_id"]}
         assert client.get("/api/v1/bridge/stats", headers=native).status_code == 200

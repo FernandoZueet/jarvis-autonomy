@@ -54,8 +54,8 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
         self.supervisor.return_value = False
         form = await self.flow.async_step_user()
         self.assertEqual(form["step_id"], "manual")
-        self.assertEqual({str(key) for key in form["data_schema"].schema}, set(INPUT))
-        data = {**INPUT, "app_host": "http://jarvis-autonomy:8099"}
+        self.assertEqual({str(key) for key in form["data_schema"].schema}, {"app_host", "task_token"})
+        data = {"task_token": INPUT["task_token"], "app_host": "http://jarvis-autonomy:8099"}
         with patch("custom_components.jarvis_autonomy.config_flow.async_find_app") as discovery, patch(
             "custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(
             "custom_components.jarvis_autonomy.api.BridgeClient.async_get_status", return_value=self.status
@@ -69,7 +69,7 @@ class ConfigFlowTests(IsolatedAsyncioTestCase):
     async def test_standalone_rejects_invalid_connection(self):
         self.supervisor.return_value = False
         for data in ({**INPUT, "app_host": "http://user:pass@jarvis:8099"},
-                     {**INPUT, "app_host": "http://jarvis:8099", "task_token": TOKEN}):
+                     {"app_host": "http://jarvis:8099", "task_token": "too-short"}):
             result = await self.flow.async_step_manual(data)
             self.assertEqual(result["errors"]["base"], "invalid_manual_connection")
         with patch("custom_components.jarvis_autonomy.config_flow.async_get_clientsession"), patch(

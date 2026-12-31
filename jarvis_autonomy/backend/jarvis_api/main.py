@@ -35,7 +35,7 @@ from .mcp_tools.routes import router as mcp_router
 from .mcp_tools.transport import MCPTransport, make_manager, valid_host
 from .mcp_tools.discovery import publish_discovery, publish_native_discovery, supervisor_available
 
-VERSION = "0.11.2"
+VERSION = "0.11.3"
 BRIDGE_STATUS_PATH = "/api/v1/bridge/status"
 NATIVE_PREFIXES = ("/api/v1/bridge/tasks", "/api/v1/bridge/dispatch", "/api/v1/bridge/prompts", "/api/v1/bridge/prompt-entities", "/api/v1/bridge/render", "/api/v1/bridge/memory", "/api/v1/bridge/news", "/api/v1/bridge/stats", "/api/v1/bridge/settings")
 
@@ -54,7 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _app.state.policy_lock = Lock()
         _app.state.entity_catalog = (0.0, [])
         _app.state.runtime_policy = await to_thread(initialize_policy, engine, config)
-        _app.state.connection_config = {"bridge_configured": bool(config.bridge_token),
+        _app.state.connection_config = {"bridge_configured": bool(config.status_tokens),
             "task_configured": bool(config.task_token), "mcp_configured": bool(config.mcp_token)}
         try:
             store = await to_thread(TaskStore, engine)
@@ -169,11 +169,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return JSONResponse({"detail": "Unauthorized"}, status_code=401,
                     headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
         elif path == BRIDGE_STATUS_PATH or native:
-            token = config.task_token if native else config.bridge_token
-            if token is None:
+            tokens = (config.task_token,) if native and config.task_token else (() if native else config.status_tokens)
+            if not tokens:
                 return JSONResponse({"detail": "Bridge disabled"}, status_code=404, headers={"Cache-Control": "no-store"})
             supplied = request.headers.get("authorization", "")
-            if not supplied.isascii() or not compare_digest(supplied, "Bearer " + token):
+            if not supplied.isascii() or not any(compare_digest(supplied, "Bearer " + token) for token in tokens):
                 return JSONResponse({"detail": "Unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
             if native:
                 if request.headers.get("x-jarvis-instance") != app.state.instance_id:
@@ -195,7 +195,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get(BRIDGE_STATUS_PATH)
     async def bridge_status() -> dict:
-        """Expose only basic status and a stable identity to the authenticated adapter."""
+        """Expose basic status and identity to the status or native integration credential."""
         return {"status": "ok", "version": VERSION, "api_version": 1, "instance_id": app.state.instance_id,
                 "stats": await to_thread(collect_stats, app.state.engine)}
 

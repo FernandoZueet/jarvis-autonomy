@@ -19,10 +19,9 @@
       },
       "manual": {
         "title": "Conectar ao Jarvis Autonomy",
-        "description": "Informe o endereço e as credenciais do aplicativo Jarvis Autonomy.",
+        "description": "Informe o endereço e o token do Jarvis Autonomy.",
         "data": {
           "app_host": "Endereço do aplicativo",
-          "bridge_token": "Token de status",
           "task_token": "Token de integração"
         },
         "data_description": {
@@ -31,10 +30,9 @@
       },
       "manual_reconfigure": {
         "title": "Conectar ao Jarvis Autonomy",
-        "description": "Informe o endereço e as credenciais do aplicativo Jarvis Autonomy.",
+        "description": "Informe o endereço e o token do Jarvis Autonomy.",
         "data": {
           "app_host": "Endereço do aplicativo",
-          "bridge_token": "Token de status",
           "task_token": "Token de integração"
         },
         "data_description": {
@@ -43,10 +41,9 @@
       },
       "manual_reauth": {
         "title": "Conectar ao Jarvis Autonomy",
-        "description": "Informe o endereço e as credenciais do aplicativo Jarvis Autonomy.",
+        "description": "Informe o endereço e o token do Jarvis Autonomy.",
         "data": {
           "app_host": "Endereço do aplicativo",
-          "bridge_token": "Token de status",
           "task_token": "Token de integração"
         },
         "data_description": {
@@ -62,7 +59,7 @@
       "supervisor_unavailable": "Não foi possível consultar o Supervisor. Verifique os logs do Home Assistant.",
       "invalid_discovery_data": "O Supervisor retornou dados de conexão inválidos. Atualize o aplicativo e a integração.",
       "ambiguous_discovery": "Mais de uma conexão Jarvis Autonomy foi encontrada.",
-      "invalid_manual_connection": "Informe um endereço HTTP(S) válido e dois tokens distintos válidos."
+      "invalid_manual_connection": "Informe um endereço HTTP(S) e um token de integração válidos."
     },
     "abort": {
       "already_configured": "Este aplicativo já está configurado.",

@@ -30,7 +30,7 @@ def test_tokens_and_shared_panel_permissions(tmp_path):
         headers = {"Authorization": "Bearer " + TOKEN, "X-Jarvis-Instance": status["instance_id"]}
         assert client.get(BASE, headers={"Authorization": "Bearer " + STATUS}).status_code == 401
         assert client.get(BASE, headers={**headers, "X-Jarvis-Instance": "wrong"}).status_code == 403
-        assert client.get("/api/v1/bridge/status", headers=headers).status_code == 401
+        assert client.get("/api/v1/bridge/status", headers=headers).status_code == 200
         panel = {"X-Remote-User-Id": "user-a", "X-Jarvis-Panel": "1"}
         assert client.post("/api/v1/tasks", json=BODY, headers=panel).status_code == 201
         assert client.post(BASE, json={**BODY, "script": "lock.unlock"}, headers=headers).status_code == 422
