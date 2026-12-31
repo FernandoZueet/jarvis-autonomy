@@ -85,13 +85,15 @@ class EventAndAITaskTests(IsolatedAsyncioTestCase):
     async def test_editor_rejects_blank_oversized_and_unavailable_output(self):
         self.answer = " "
         self.assertEqual(await self._improve(), {"ok": False, "error": "invalid_output"})
-        self.answer = "x" * 8001
+        self.answer = "x" * 15000
+        self.assertEqual(await self._improve(), {"ok": True, "output": self.answer})
+        self.answer = "x" * 15001
         self.assertEqual(await self._improve(), {"ok": False, "error": "invalid_output"})
         self.answer = {"not": "text"}
         self.assertEqual(await self._improve(), {"ok": False, "error": "invalid_output"})
         self.hass.states.async_set("ai_task.approved", "unavailable")
         self.assertEqual(await self._improve(), {"ok": False, "error": "unavailable"})
-        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(len(self.calls), 4)
 
     async def test_event_queue_drops_unapproved_and_attribute_changes(self):
         worker = PromptWorker(self.hass, AsyncMock(), None, event_entities=["binary_sensor.door"])
