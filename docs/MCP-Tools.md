@@ -25,7 +25,7 @@ validation. Do not expose the internal endpoint to the internet.
 | --- | --- |
 | tasks_list | List MCP-owned tasks |
 | tasks_get | Read an MCP-owned task |
-| tasks_create | Create a disabled schedule |
+| tasks_create | Create an enabled schedule |
 | tasks_update | Replace a task definition |
 | tasks_set_enabled | Enable or disable a task |
 | tasks_delete | Delete a task and execution history |
@@ -49,7 +49,7 @@ administrator controls the prompt capability in Jarvis Settings.
 
 By default, MCP can create only record-only test tasks. Enable Allow MCP prompt execution in Jarvis Settings and select a conversation agent (see [Native Tasks](Native-Tasks.md)) to allow
 MCP-created prompt tasks. The agent's own tool permissions determine which
-effects may occur. New tasks are disabled until explicitly enabled.
+effects may occur. Tasks created through MCP are enabled immediately; tasks created in the panel remain disabled until enabled.
 
 Prompt permission is checked at creation and each dispatch. Switching off Allow MCP prompt execution blocks subsequent MCP-owned
 prompt dispatches. Already started effects cannot necessarily be canceled.
@@ -60,8 +60,7 @@ Task fields for MCP are flat for compatibility with HA's schema converter:
 `name`, `schedule_kind` (once, interval, cron), the corresponding
 `at` (timezone-aware ISO datetime), `interval_seconds` or
 `cron_expression`, optional `timezone` (UTC default), `misfire`,
-and optional `prompt`, `target` (allowed conversation or Assist satellite
-entity) and `message` (opening speech, required only for satellite targets).
+and optional `prompt` and `target` (an allowed conversation entity).
 Only one schedule parameter may be supplied. Version 0.8.0 also supports
 `prompt_slug` and optional `variables_json` in place of free text, plus
 separately gated `prompts_list` and `prompts_render` tools. See
@@ -86,13 +85,6 @@ References:
 
 ## Integrated modules in 0.9.0
 
-Enable Memory, News or Events separately from Tasks and Prompts. Module
-and tool permissions remain deny-by-default. See [Memory](Memory.md),
-[News](News.md) and [Events and Assist](Events-Assist.md).
-The read-only `tasks_targets` and `events_list_entities` tools expose only
-the current approved destination/entity IDs, not HA state history. MCP may
-create approved state-transition tasks with exact states or `above`/`below`
-numeric crossing thresholds; it cannot emit HA state events. The configured
-daily AI dispatch cap applies to every real task dispatch, including Run now. Improve with AI is a separate manual editor operation, not an MCP tool.
+Enable Memory and News separately from Tasks and Prompts. Module and tool permissions remain deny-by-default. See [Memory](Memory.md) and [News](News.md). The `tasks_targets` tool lists available conversation agents. The daily AI dispatch cap applies to every real task dispatch, including Run now. Improve with AI is a separate manual editor operation.
 
-The News module also exposes `news_mark_read` to mark an article from a shared feed as read by ID. It is independently switchable and does not delete articles. MCP-created memories are shared automatically. State-trigger entities come from Home Assistant Assist exposure, with no separate Jarvis allowlist.
+The News module also exposes `news_mark_read` to mark an article from a shared feed as read by ID. It is independently switchable and does not delete articles. MCP-created memories are shared automatically.

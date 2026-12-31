@@ -23,12 +23,12 @@ off the async event loop.
 
 | Module | Responsibility |
 | --- | --- |
-| Tasks | CRUD, enable/disable, pause until, expiry, run now, history, cron, one-off, interval, state and numeric events, solar triggers and conditions |
+| Tasks | CRUD, enable/disable, pause until, expiry, run now, history, cron, one-off and interval schedules |
 | Memory | CRUD, categories, tags, expiry, provenance, search; optional semantic search later |
 | News | RSS/Atom subscription CRUD, enable/disable, refresh, polling, deduplication, search, read/favorite, retention, OPML |
 | Prompts | Named Jinja templates, validated variables, composition, versioning, preview, restoration and manual AI-assisted editing |
-| Assist | Discover conversation agents, AI Task entities and satellites; announce, ask and start conversation |
-| Execution | Dispatch approved conversation or Assist satellite requests through Home Assistant without a separate LLM engine |
+| Assist | Discover conversation agents and AI Task entities |
+| Execution | Dispatch approved conversation requests through Home Assistant without a separate LLM engine |
 | Security | Identity, authentication foundation, per-tool allow rules, policy checks, redaction and audit |
 
 A task stores a durable ID, owner and creator, triggers, conditions, actions,
@@ -49,11 +49,6 @@ Discover options dynamically. Do not silently substitute a missing preferred
 agent or satellite. Use stable entity IDs. Prefer push updates.
 
 AI Task is a one-shot data generation interface, used only for manual editor suggestions, distinct from a conversation agent that can use tools. The latter executes through conversation.process.
-Voice conversations use assist_satellite.start_conversation only when supported
-by the satellite's configured pipeline. Do not assume a selected conversation
-agent can override a satellite's pipeline. Use existing Home Assistant notification
-scripts instead of implementing a new notification engine.
-
 ## Prompt rendering
 
 Use Home Assistant's genuine Jinja renderer for HA functions. Version 0.8.0
@@ -69,7 +64,7 @@ and memory contents as data, not executable Jinja or system instructions.
 Ingress authenticates the panel through Home Assistant and is limited to the
 Supervisor proxy. Other MCP and native-action APIs will require explicit
 authentication, not trust merely because a request is on a local network.
-The development bridge implements an automatically provisioned Bearer credential for read-only status. A distinct automatically provisioned task credential permits native management, one-time prompt handoffs and read-only status. Standalone setup needs only the task credential. It is bound to the installation identity. The HA integration calls only the explicitly selected default or permitted conversation agent/satellite. A satellite uses its own pipeline. An optional binary sensor blocks proactive voice conversations. The agent tool permissions determine its effective authority. Do not use the highly privileged Supervisor Core API token by
+The development bridge implements an automatically provisioned Bearer credential for read-only status. A distinct automatically provisioned task credential permits native management, one-time prompt handoffs and read-only status. Standalone setup needs only the task credential. It is bound to the installation identity. The HA integration calls only an explicitly permitted conversation agent. The agent tool permissions determine its effective authority. Do not use the highly privileged Supervisor Core API token by
 default without assessing whether a narrower adapter is possible.
 
 The initial database reserves users, roles, permissions, relationships, key
@@ -112,7 +107,7 @@ scheduler concurrency. Use SQLite full-text search before evaluating embeddings.
 ## Integrated domains (0.9.0)
 
 Memory CRUD and FTS5 search, news collection and retention, named prompt
-rendering, state-event scheduling and manual AI-assisted editing are independent
+rendering and manual AI-assisted editing are independent
 modules in the same app. A single news worker performs bounded public feed
 requests independently of the one AI dispatch worker. A rolling 24-hour
 quota stored in SQLite limits prompt dispatch attempts (including uncertain

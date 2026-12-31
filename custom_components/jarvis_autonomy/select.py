@@ -12,7 +12,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .api import BridgeError
 from .const import DOMAIN, SIGNAL_SETTINGS_UPDATED
 from .coordinator import JarvisConfigEntry, JarvisCoordinator
-from .dispatch import PromptWorker, valid_agent, valid_ai_task, valid_block_sensor
+from .dispatch import PromptWorker, valid_agent, valid_ai_task
 
 NONE = "none"
 
@@ -26,7 +26,6 @@ async def async_setup_entry(
         async_add_entities([
             JarvisDefaultAITask(coordinator, worker),
             JarvisDefaultConversation(coordinator, worker),
-            JarvisBlockSensor(coordinator, worker),
         ])
 
 
@@ -100,11 +99,3 @@ class JarvisDefaultConversation(JarvisSettingSelect):
     worker_attr = "agent"
     entity_domain = "conversation"
     validator = staticmethod(valid_agent)
-
-
-class JarvisBlockSensor(JarvisSettingSelect):
-    _attr_translation_key = "block_sensor"
-    setting_key = "block_sensor"
-    worker_attr = "block_sensor"
-    entity_domain = "binary_sensor"
-    validator = staticmethod(valid_block_sensor)

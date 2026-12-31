@@ -56,7 +56,9 @@ async def create_task(request: Request, actor: Actor, svc: Service) -> Task:
 @router.get("/targets")
 async def list_targets(request: Request, _actor: Actor):
     # AI Task inventory is private to the explicit prompt-improvement bridge.
-    return current_inventory(request).model_dump(exclude={"default_ai_task"})
+    inventory = current_inventory(request).model_dump(exclude={"default_ai_task", "event_entities"})
+    inventory["targets"] = [target for target in inventory["targets"] if target.startswith("conversation.")]
+    return inventory
 
 
 def current_inventory(request: Request) -> TargetInventory:
@@ -77,7 +79,7 @@ async def watched_event_entities(request: Request, _actor: Actor, svc: Service):
     from asyncio import to_thread
     if not getattr(request.state, "native_tasks_authenticated", False):
         raise HTTPException(403, "Event subscriptions require the Home Assistant bridge")
-    return {"entity_ids": await to_thread(svc.store.enabled_event_entities)}
+    return {"entity_ids": []}
 
 
 @router.post("/events")
@@ -89,7 +91,7 @@ async def state_event(request: Request, _actor: Actor, svc: Service):
     event = await read_json(request, StateEvent)
     if event.entity_id not in current_inventory(request).event_entities:
         raise HTTPException(403, "Entity is not approved for event forwarding")
-    queued = await to_thread(svc.store.queue_state_event, event, svc.scheduler.now())
+    queued = False
     if queued:
         svc.scheduler.wake()
     return {"queued": queued}

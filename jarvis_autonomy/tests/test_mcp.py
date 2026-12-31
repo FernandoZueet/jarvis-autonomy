@@ -46,12 +46,14 @@ def test_policy_and_mcp_ownership(tmp_path):
         assert len(rpc(client, "tools/list")["tools"]) == tool_count
         args = {"name": "MCP test", "schedule_kind": "interval", "interval_seconds": 60}
         created = call(client, "tasks_create", args)["structuredContent"]
-        assert not created["enabled"]
+        assert created["enabled"]
+        assert created["next_run"] is not None
         assert call(client, "tasks_create", {**args, "prompt": "Unauthorized prompt"}).get("isError")
         other = client.post("/api/v1/tasks", headers=PANEL, json={
             "name": "Human task", "schedule": {"kind": "interval", "seconds": 60}}).json()
         assert call(client, "tasks_get", {"task_id": other["id"]}).get("isError")
         assert [task["id"] for task in call(client, "tasks_list", {})["structuredContent"]["tasks"]] == [created["id"]]
+        assert not call(client, "tasks_set_enabled", {"task_id": created["id"], "enabled": False})["structuredContent"]["enabled"]
         assert call(client, "tasks_set_enabled", {"task_id": created["id"], "enabled": True})["structuredContent"]["enabled"]
         policy(client, "tasks_create", False)
         assert call(client, "tasks_create", args).get("isError")
@@ -95,7 +97,7 @@ def test_prompt_permission_revoked_for_scheduled_tasks(tmp_path):
         args = {"name": "Approved", "schedule_kind": "interval", "interval_seconds": 60,
                 "prompt": "Summarize the weather"}
         created = call(client, "tasks_create", args)["structuredContent"]
-        enabled = call(client, "tasks_set_enabled", {"task_id": created["id"], "enabled": True})["structuredContent"]
+        enabled = created
         assert enabled["enabled"]
     # Revocation survives restart; ownership is retained even without MCP token.
     app = create_app(Settings(data_dir=tmp_path, task_token="t"*43))
@@ -174,22 +176,12 @@ def test_saved_prompt_exposure_and_task_permissions(tmp_path):
         assert call(client, "prompts_list", {}).get("isError")
 
 
-def test_mcp_event_inventory_and_numeric_schedule(tmp_path):
-    token = "t" * 43
-    app = create_app(Settings(data_dir=tmp_path, task_token=token, mcp_token=TOKEN))
+def test_mcp_rejects_retired_state_and_voice_tasks(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path, mcp_token=TOKEN, mcp_allow_prompts=True))
     with TestClient(app, base_url=URL, client=("172.30.32.2", 1234)) as client:
-        for key in ("module:tasks", "tasks_create", "tasks_targets", "module:events", "events_list_entities"):
-            policy(client, key)
-        args = {"name": "Hot room", "schedule_kind": "state", "event_entity_id": "sensor.temperature", "above": 30.0}
-        assert call(client, "tasks_create", args).get("isError")
-        assert call(client, "events_list_entities", {})["structuredContent"]["entity_ids"] == []
-        headers = {"Authorization": f"Bearer {token}", "X-Jarvis-Instance": app.state.instance_id}
-        assert client.put("/api/v1/bridge/dispatch/targets", headers=headers,
-                          json={"event_entities": ["sensor.temperature"]}).status_code == 204
-        assert call(client, "events_list_entities", {})["structuredContent"]["entity_ids"] == ["sensor.temperature"]
-        assert call(client, "tasks_targets", {})["structuredContent"]["targets"] == []
-        result = call(client, "tasks_create", args)
-        assert not result.get("isError"), result
-        assert result["structuredContent"]["definition"]["schedule"]["above"] == 30.0
-        policy(client, "events_list_entities", False)
-        assert call(client, "events_list_entities", {}).get("isError")
+        policy(client, "module:tasks")
+        names = [tool["name"] for tool in rpc(client, "tools/list")["tools"]]
+        assert "events_list_entities" not in names
+        assert call(client, "tasks_create", {"name": "Door", "schedule_kind": "state", "event_entity_id": "sensor.door"}).get("isError")
+        assert call(client, "tasks_create", {"name": "Voice", "schedule_kind": "interval", "interval_seconds": 60,
+                    "prompt": "Hello", "target": "assist_satellite.office", "message": "Hello"}).get("isError")

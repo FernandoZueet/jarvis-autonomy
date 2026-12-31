@@ -89,22 +89,10 @@ def test_event_endpoint_is_native_only_and_approved(tmp_path):
         definition = {"name": "Door event", "schedule": schedule().model_dump(), "prompt": "Door opened",
                       "target": "conversation.main"}
         task = client.post("/api/v1/tasks", headers=panel, json=definition)
-        assert task.status_code == 201
-        assert task.json()["definition"]["payload"]["target"] == "conversation.main"
+        assert task.status_code == 409
         watch = "/api/v1/bridge/tasks/event-entities"
-        assert client.get("/api/v1/tasks/event-entities", headers=panel).status_code == 403
         assert client.get(watch, headers=headers).json() == {"entity_ids": []}
-        enable = "/api/v1/tasks/" + task.json()["id"] + "/enabled"
-        assert client.patch(enable, headers=panel, json={"enabled": True}).status_code == 200
-        assert client.get(watch, headers=headers).json() == {"entity_ids": [ENTITY]}
-        # Revocation leaves the task intact but rejects events and new tasks.
-        assert client.put("/api/v1/bridge/dispatch/targets", headers=headers,
-                          json={"event_entities": []}).status_code == 204
-        assert client.post(path, headers=headers, json=payload).status_code == 403
-        assert client.post("/api/v1/tasks", headers=panel, json=definition).status_code == 409
-        assert client.get("/api/v1/tasks/" + task.json()["id"], headers=panel).json()["enabled"]
-        assert client.patch(enable, headers=panel, json={"enabled": False}).status_code == 200
-        assert client.get(watch, headers=headers).json() == {"entity_ids": []}
+
 
 
 def test_conversation_dispatch_keeps_target_and_event_entity():
@@ -204,3 +192,17 @@ def test_reject_retired_task_input_and_filter_legacy_inventory():
     inventory = TargetInventory(default_ai_task="ai_task.old", targets=["ai_task.old", "conversation.main"])
     assert inventory.targets == ["conversation.main"]
     assert inventory.default_ai_task == "ai_task.old"
+
+
+@pytest.mark.parametrize("kind", ["state", "satellite"])
+def test_retired_state_and_satellite_tasks_are_disabled_on_recovery(store, kind):
+    from sqlalchemy import update
+    from jarvis_api.tasks.models import Interval
+    valid = TaskDefinition(name="Legacy", handler="ha.prompt", schedule=Interval(seconds=60), payload={"prompt": "Hello"})
+    task = store.create(valid, NOW, enabled=True)
+    legacy = task_definition() if kind == "state" else valid.model_copy(update={"payload": {"prompt": "Hello", "target": "assist_satellite.office", "message": "Hello"}})
+    with store.engine.begin() as conn:
+        conn.execute(update(store.tasks).where(store.tasks.c.id == task.id).values(definition=legacy.model_dump(mode="json")))
+    store.recover(NOW + 1)
+    restored = store.get(task.id)
+    assert not restored.enabled and restored.next_run is None and restored.definition == legacy

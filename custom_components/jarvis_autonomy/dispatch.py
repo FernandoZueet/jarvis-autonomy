@@ -11,14 +11,13 @@ from uuid import UUID
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.const import STATE_UNAVAILABLE, ATTR_SUPPORTED_FEATURES
+from homeassistant.const import STATE_UNAVAILABLE
 
 from .api import BridgeError, TaskBridgeClient
 from .const import SIGNAL_SETTINGS_UPDATED
 from .render import async_render_prompt, PromptRenderError
 
 _LOGGER = logging.getLogger(__name__)
-START_CONVERSATION_FEATURE = 2  # HA Assist satellite feature bit; avoid importing optional components.
 
 
 def valid_target(value) -> bool:
@@ -143,7 +142,6 @@ class PromptWorker:
                 if isinstance(value, dict) and value.get("configured") is False:
                     value = await self.client.async_request("PUT", "settings", self._legacy_settings)
                 self._apply_settings(value)
-                await self._async_sync_event_entities()
                 if self._targets_dirty:
                     await self._async_publish_targets()
             except BridgeError:
@@ -289,16 +287,6 @@ class PromptWorker:
                             result["ok"] = True
                             if isinstance(speech, str):
                                 result["output"] = speech[:4000]
-                    elif target.startswith("assist_satellite."):
-                        message = job.get("message")
-                        blocked = self.block_sensor and not self.hass.states.is_state(self.block_sensor, "off")
-                        # START_CONVERSATION flag (2); never interrupt a busy satellite.
-                        if (not blocked and state.state == "idle" and state.attributes.get(ATTR_SUPPORTED_FEATURES, 0) & START_CONVERSATION_FEATURE
-                                and isinstance(message, str) and 0 < len(message.strip()) <= 1000
-                                and self.hass.services.has_service("assist_satellite", "start_conversation")):
-                            await self.hass.services.async_call("assist_satellite", "start_conversation",
-                                {"entity_id": target, "start_message": message, "extra_system_prompt": prompt}, blocking=True)
-                            result = {"ok": True}
             except Exception:
                 _LOGGER.debug("Conversation prompt did not complete successfully")
         await self.client.async_request("POST", f"dispatch/{run_id}/result", result)

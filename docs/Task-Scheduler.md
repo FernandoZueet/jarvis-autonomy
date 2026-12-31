@@ -37,7 +37,7 @@ the scheduled occurrence. A completed one-off needs a new future date to re-enab
 
 ## Safety and recovery
 
-- Tasks are disabled by default. Re-enabling calculates a fresh future occurrence.
+- Tasks created in the panel or through the native API are disabled by default; MCP-created tasks are enabled immediately. Re-enabling calculates a fresh future occurrence.
 - One worker serializes all dispatches. An immediate SQLite transaction plus a
   unique occurrence constraint and partial unique index prevents multiple claims
   for the same occurrence and overlapping executions of a task.
@@ -132,12 +132,9 @@ CRUD, manual execution, one-off completion, coalescing, concurrent claims,
 bounded history, dispatch failures, timeouts, cancellation and restart recovery, plus panel identity, CSRF
 protection, API validation, audit, manual runs and automatic test executions.
 
-## State and numeric events (0.9.0)
+## Retired schedules and destinations
 
-The state schedule can queue a task when an entity exposed to Home Assistant Assist changes
-to/from an exact state, or crosses into an exclusive numeric range. One pending
-occurrence per task, a durable cooldown and bounded forwarding avoid backlog
-replay. See [Events and Assist](Events-Assist.md).
+State-change schedules and Assist satellite destinations are disabled at startup and retained for editing; their history is preserved. Select a supported time schedule and conversation agent before enabling them again.
 
 AI dispatch is also constrained by the `daily_ai_limit` app option (100 by
 default, 0 disables dispatch). A persistent rolling 24-hour reservation counts

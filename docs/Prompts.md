@@ -89,8 +89,7 @@ data:
 
 The task uses the latest saved revision at the time of execution. The worker
 renders it and passes the resulting text to the configured conversation agent
-or satellite context, using the same destination and safety policies as free
-text. The satellite opening message remains literal text. A task cannot have
+using the same destination and safety policies as free text. A task cannot have
 both `prompt` and `prompt_slug`. Invalid templates, missing variables and
 unavailable renderers fail the occurrence without invoking the agent.
 

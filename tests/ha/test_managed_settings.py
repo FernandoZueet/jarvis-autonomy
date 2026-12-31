@@ -8,7 +8,6 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.jarvis_autonomy.api import BridgeError
 from custom_components.jarvis_autonomy.dispatch import PromptWorker
-from custom_components.jarvis_autonomy.events import EventForwarder
 from custom_components.jarvis_autonomy.select import JarvisDefaultAITask
 
 
@@ -48,7 +47,7 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
         self.assertFalse(self.worker.settings_available)
         await self.worker.async_poll_once()
         self.client.async_request.assert_not_awaited()
-        self.client.async_request.side_effect = [settings(configured=False, revision=0), settings(), {"entity_ids": []}, None]
+        self.client.async_request.side_effect = [settings(configured=False, revision=0), settings(), None]
         await self.worker.async_sync_settings()
         self.assertTrue(self.worker.settings_available)
         self.assertEqual(self.client.async_request.await_args_list[1], call("PUT", "settings", {
@@ -68,7 +67,7 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
 
     async def test_update_select_immediately_persists_and_republishes(self):
         self.hass.states.async_set("ai_task.living", "unknown")
-        self.client.async_request.side_effect = [settings(allowed_targets=["assist_satellite.kitchen", "ai_task.old"]), {"entity_ids": []}, None, settings(revision=2, ai_task_entity="ai_task.living"), None]
+        self.client.async_request.side_effect = [settings(allowed_targets=["assist_satellite.kitchen", "ai_task.old"]), None, settings(revision=2, ai_task_entity="ai_task.living"), None]
         await self.worker.async_sync_settings()
         self.assertNotIn("ai_task.old", self.worker.allowed)
         select = JarvisDefaultAITask(SimpleNamespace(data=SimpleNamespace(instance_id="jarvis")), self.worker)
@@ -78,22 +77,6 @@ class ManagedSettingsTests(IsolatedAsyncioTestCase):
                       self.client.async_request.await_args_list)
         self.assertEqual(select.current_option, "ai_task.living")
         self.assertNotIn("ai_task.living", self.worker.allowed)
-
-    async def test_dynamic_event_subscription(self):
-        forwarder = EventForwarder(self.worker)
-        stop = forwarder.async_start()
-        self.addCleanup(stop)
-        self.assertEqual(forwarder._subscribed, set())
-        self.client.async_request.side_effect = [settings(), {"entity_ids": ["binary_sensor.door", "binary_sensor.hidden"]}, None, settings(), {"entity_ids": []}, None]
-        await self.worker.async_sync_settings()
-        self.assertEqual(forwarder._subscribed, {"binary_sensor.door"})
-        self.assertEqual(self.worker.event_entities, {"binary_sensor.door", "binary_sensor.other"})
-        self.exposed.remove("binary_sensor.door")
-        self.worker.async_exposure_changed()
-        self.assertEqual(forwarder._subscribed, set())
-        self.assertFalse(self.worker.async_event_authorized("binary_sensor.door"))
-        await self.worker.async_sync_settings()
-        self.assertEqual(forwarder._subscribed, set())
 
     async def test_entity_catalog_does_not_include_state(self):
         self.hass.states.async_set("binary_sensor.private", "SECRET", {"friendly_name": "Door", "credential": "secret"})

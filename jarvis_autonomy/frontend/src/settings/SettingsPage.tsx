@@ -13,16 +13,6 @@ function EntitySelect({label, detail, value, options, onChange}: {label:string;d
     {options.map(e=><option key={e.entity_id} value={e.entity_id}>{e.name} · {e.entity_id}</option>)}
   </select><small>{detail}</small></label>;
 }
-function EntityPicker({label, selected, options, onChange}: {label:string;selected:string[];options:Entity[];onChange:(ids:string[])=>void}) {
-  const [query,setQuery]=useState("");
-  const [show,setShow]=useState(false);
-  const filtered=options.filter(e=>!selected.includes(e.entity_id) && (e.name+" "+e.entity_id).toLowerCase().includes(query.toLowerCase())).slice(0,30);
-  return <div className="entity-picker"><div className="setting-picker-heading"><strong>{label}</strong><small>{selected.length}/100</small></div>
-    <div className="entity-chips">{selected.map(id=><button type="button" key={id} onClick={()=>onChange(selected.filter(e=>e!==id))} aria-label={"Remove "+id}>{options.find(e=>e.entity_id===id)?.name ?? id}<span aria-hidden="true"> ×</span></button>)}{!selected.length&&<small>None selected</small>}</div>
-    <input aria-label={"Search "+label} value={query} onFocus={()=>setShow(true)} onChange={e=>{setShow(true);setQuery(e.target.value);}} placeholder="Search by name or entity ID"/>
-    {show&&<div className="entity-results"><div className="setting-picker-heading"><small>Choose an entity</small><button type="button" onClick={()=>setShow(false)}>Close</button></div>{filtered.map(e=><button type="button" disabled={selected.length>=100} className="entity-result" key={e.entity_id} onClick={()=>{onChange([...selected,e.entity_id]);setQuery("");}}><strong>{e.name}</strong><small>{e.entity_id}</small><span aria-hidden="true">+</span></button>)}{!filtered.length&&<p className="muted">No matching entities.</p>}</div>}
-  </div>;
-}
 export function SettingsPage() {
   const [data,setData]=useState<Settings|null>(null),[policy,setPolicy]=useState<Policy|null>(null),[catalog,setCatalog]=useState<Catalog>({connected:false,entities:[]});
   const [saved,setSaved]=useState<Settings|null>(null),[savedPolicy,setSavedPolicy]=useState<Policy|null>(null);
@@ -41,8 +31,8 @@ export function SettingsPage() {
     setBusy(true);setError("");setNotice("");
     try {
       const {configured:_,...fields}=data;
-      const {revision,conversation_agent,ai_task_entity,block_sensor,allowed_targets}=fields;
-      const next=await api<Settings>("settings",{method:"PATCH",body:JSON.stringify({revision,conversation_agent,ai_task_entity,block_sensor,allowed_targets})});
+      const {revision,conversation_agent,ai_task_entity}=fields;
+      const next=await api<Settings>("settings",{method:"PATCH",body:JSON.stringify({revision,conversation_agent,ai_task_entity})});
       setSaved(next);setData(next);setNotice("Settings saved. Home Assistant will synchronize automatically.");
     }catch(e){setError(errorMessage(e));}finally{setBusy(false);}
   }
@@ -55,19 +45,16 @@ export function SettingsPage() {
     }catch(e){setError(errorMessage(e));}finally{setBusy(false);}
   }
   const domain=(prefix:string)=>catalog.entities.filter(e=>e.entity_id.startsWith(prefix+"."));
-  const targets=catalog.entities.filter(e=>/^(conversation|assist_satellite)\./.test(e.entity_id));
   return <>
     <div className="page-heading"><div><h1>Settings</h1><p className="muted">Choose how Jarvis uses your Home Assistant.</p></div><button disabled={busy} onClick={()=>{if(!changed&&!policyChanged||window.confirm("Discard unsaved changes?"))void load();}}>Refresh</button></div>
     {error&&<p className="error-banner" role="alert">{error}</p>}{notice&&<p className="notice" role="status">{notice}</p>}
     <section className="panel settings-connection"><div><h2>Home Assistant connection</h2><p className="muted">{catalog.connected?"Entity catalog received from your integration.":"Waiting for the companion integration. Reload the integration or refresh this page."}</p></div><span className={catalog.connected?"settings-dot online":"settings-dot"}>{catalog.connected?"Connected":"Waiting"}</span></section>
-    {data&&<section className="panel settings-section"><div className="section-head"><div><h2>AI & voice destinations</h2><p className="muted">The default selections also appear as native Home Assistant select entities.</p></div></div>
+    {data&&<section className="panel settings-section"><div className="section-head"><div><h2>AI destinations</h2><p className="muted">The default selections also appear as native Home Assistant select entities.</p></div></div>
       <fieldset disabled={busy||!catalog.connected||!data.configured}>
         <div className="form-grid">
           <EntitySelect label="Default conversation agent" detail="Processes scheduled instructions when no specific destination is selected." value={data.conversation_agent} options={domain("conversation")} onChange={v=>setData({...data,conversation_agent:v})}/>
           <EntitySelect label="Default AI Task" detail="Used by Improve with AI in the Tasks and Prompts editors." value={data.ai_task_entity} options={domain("ai_task")} onChange={v=>setData({...data,ai_task_entity:v})}/>
         </div>
-        <EntitySelect label="Voice conversation block sensor" detail="When on, unknown or unavailable, scheduled satellite conversations are blocked. No sensor means no block." value={data.block_sensor} options={domain("binary_sensor")} onChange={v=>setData({...data,block_sensor:v})}/>
-        <div className="settings-rule"><EntityPicker label="Additional allowed destinations" selected={data.allowed_targets} options={targets} onChange={v=>setData({...data,allowed_targets:v})}/><p className="muted settings-note">These are the extra agents and voice satellites that can receive scheduled instructions. The default conversation agent is automatically allowed.</p></div>
         <div className="actions"><button disabled={!changed} onClick={()=>setData(saved)}>Discard</button><button className="primary" disabled={!changed} onClick={()=>void saveSettings()}>Save destinations</button></div>
       </fieldset></section>}
     {policy&&<section className="panel settings-section"><h2>Autonomy & safety</h2><fieldset disabled={busy}>

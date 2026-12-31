@@ -284,7 +284,9 @@ class TaskStore:
             # Preserve the exact definition and run history for manual conversion.
             rows = conn.execute(select(self.tasks.c.id, self.tasks.c.definition).where(
                 self.tasks.c.enabled.is_(True) | self.tasks.c.next_run.is_not(None))).all()
-            retired = [row.id for row in rows if retired_ai_task(row.definition.get("payload", {}))]
+            retired = [row.id for row in rows if retired_ai_task(row.definition.get("payload", {}))
+                       or row.definition.get("schedule", {}).get("kind") == "state"
+                       or str(row.definition.get("payload", {}).get("target", "")).startswith("assist_satellite.")]
             if retired:
                 conn.execute(update(self.tasks).where(self.tasks.c.id.in_(retired)).values(
                     enabled=False, next_run=None, updated_at=now))

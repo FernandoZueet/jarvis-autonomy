@@ -39,8 +39,7 @@ commit messages and release notes are maintained in English.
 - Home Assistant user identity mapping and bounded audit history for panel mutations.
 
 - Optional native task actions and text prompts sent to an explicitly selected
-  Home Assistant conversation agent or allowed Assist satellite through the single
-  companion integration, with a per-task destination and optional satellite block sensor.
+  Home Assistant conversation agent through the single companion integration.
 
 - Optional authenticated MCP task server with persistent module and per-tool
   exposure, MCP-owned task isolation and opt-in prompt execution.
@@ -49,7 +48,7 @@ commit messages and release notes are maintained in English.
 Named Jinja prompts support CRUD, revision history, rendering via Home Assistant,
 optional MCP exposure and a task source by slug. See [Prompts](docs/Prompts.md).
 Version 0.9.0 adds persistent [Memory](docs/Memory.md), [News feeds](docs/News.md),
-[Home Assistant events and AI Task](docs/Events-Assist.md), native sensors and
+[AI Task and retired features](docs/Events-Assist.md), native sensors and
 AI Task selector, and a rolling daily AI dispatch limit. Modules share a single
 SQLite database, a React panel and independently gated MCP tools. Update both
 components together. No arbitrary service dispatch or separate login is exposed. See [Native Tasks](docs/Native-Tasks.md).
@@ -62,7 +61,7 @@ Version 0.12.1 simplifies the in-app prompt examples and documentation to use pl
 
 Version 0.12.2 unifies the task and prompt editor layout and explains how to access saved prompt attributes through Home Assistant entities.
 
-Version 0.13.0 reserves the default AI Task for manual **Improve with AI** in the shared editors. Scheduled destinations are conversation agents and Assist satellites; legacy AI Task schedules are disabled and retained for editing.
+Version 0.13.0 reserves the default AI Task for manual **Improve with AI** in the shared editors. Scheduled destinations are conversation agents; legacy AI Task, state-change and satellite tasks are disabled and retained for editing.
 
 ## Documentation
 

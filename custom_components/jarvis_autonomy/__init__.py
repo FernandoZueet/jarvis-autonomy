@@ -10,7 +10,6 @@ from .api import BridgeClient, TaskBridgeClient
 from .const import CONF_APP_HOST, CONF_BRIDGE_TOKEN, CONF_TASK_TOKEN, CONF_MANUAL_CONNECTION, CONF_CONVERSATION_AGENT, CONF_ALLOWED_TARGETS, CONF_BLOCK_SENSOR, CONF_AI_TASK_ENTITY, CONF_ALLOWED_EVENT_ENTITIES, DOMAIN
 from .dispatch import PromptWorker
 from .discovery import async_find_app
-from .events import EventForwarder
 from .coordinator import JarvisConfigEntry, JarvisCoordinator
 from .services import async_setup_services
 
@@ -59,9 +58,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: JarvisConfigEntry) -> bo
         entry.async_create_background_task(hass, worker.async_run(), "Jarvis prompt dispatch")
         entry.async_create_background_task(hass, worker.async_render_loop(), "Jarvis template renderer")
         entry.async_create_background_task(hass, worker.async_improve_loop(), "Jarvis draft improver")
-        forwarder = EventForwarder(worker)
-        entry.async_on_unload(forwarder.async_start())
-        entry.async_create_background_task(hass, forwarder.async_run(), "Jarvis event forwarding")
     return True
 
 

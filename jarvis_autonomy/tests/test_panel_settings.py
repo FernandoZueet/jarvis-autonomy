@@ -38,11 +38,11 @@ def test_shared_settings_migration_revocation_and_policy(tmp_path):
         inventory = {"default_agent":"conversation.jarvis","targets":["conversation.jarvis"],"event_entities":["sensor.temperature"],"templates_enabled":True}
         assert client.put("/api/v1/bridge/dispatch/targets",headers=bridge,json=inventory).status_code == 204
         assert client.patch("/api/v1/settings",headers=PANEL,json={"revision":1,"allowed_event_entities":[]}).status_code == 422
-        assert client.get("/api/v1/tasks/targets",headers=PANEL).json()["event_entities"] == ["sensor.temperature"]
+        assert "event_entities" not in client.get("/api/v1/tasks/targets",headers=PANEL).json()
         assert client.patch("/api/v1/settings",headers=PANEL,json={"revision":1,"block_sensor":"binary_sensor.block"}).json()["revision"] == 2
         assert client.patch("/api/v1/settings",headers=PANEL,json={"revision":1,"conversation_agent":None}).status_code == 409
         assert client.put("/api/v1/bridge/dispatch/targets",headers=bridge,json=inventory).status_code == 204
-        assert client.get("/api/v1/tasks/targets",headers=PANEL).json()["event_entities"] == ["sensor.temperature"]
+        assert "event_entities" not in client.get("/api/v1/tasks/targets",headers=PANEL).json()
         assert client.put("/api/v1/bridge/settings/policy",headers=bridge,json={"mcp_allow_prompts":True,"daily_ai_limit":4}).status_code == 401
         assert client.put("/api/v1/settings/policy",headers=PANEL,json={"mcp_allow_prompts":True,"daily_ai_limit":4}).json()["daily_ai_limit"] == 4
         status=client.get("/api/v1/bridge/status",headers={"Authorization":"Bearer "+"b"*43}).json()
@@ -63,7 +63,7 @@ def test_legacy_event_allowlist_is_ignored(tmp_path):
                          {"settings": json.dumps({"allowed_event_entities": ["sensor.private"]})})
         data = client.get("/api/v1/settings", headers=PANEL).json()
         assert data["configured"] and "allowed_event_entities" not in data
-        assert client.get("/api/v1/tasks/targets", headers=PANEL).json()["event_entities"] == []
+        assert "event_entities" not in client.get("/api/v1/tasks/targets", headers=PANEL).json()
 
 
 def test_inline_jinja_handoff_and_plain_text(tmp_path):

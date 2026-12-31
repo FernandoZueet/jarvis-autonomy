@@ -49,12 +49,12 @@ function entityCompletions(context: CompletionContext, entities: Completion[]) {
 }
 
 export default function CodeEditor({value, onChange, label, placeholder, disabled = false,
-  large = false, maxLength = 8000}: TemplateEditorProps) {
+  large = false}: TemplateEditorProps) {
   const container = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const entities = useRef<Completion[]>([]);
-  const current = useRef({value, onChange, disabled, label, placeholder, maxLength});
-  current.current = {value, onChange, disabled, label, placeholder, maxLength};
+  const current = useRef({value, onChange, disabled, label, placeholder});
+  current.current = {value, onChange, disabled, label, placeholder};
   const editable = useRef(new Compartment());
   const aria = useRef(new Compartment());
   const syncing = useRef(false);
@@ -89,8 +89,6 @@ export default function CodeEditor({value, onChange, label, placeholder, disable
           hint(example || ""),
           editable.current.of([EditorView.editable.of(!off), EditorState.readOnly.of(off)]),
           aria.current.of(EditorView.contentAttributes.of({"aria-label": title, "aria-multiline": "true"})),
-          EditorState.transactionFilter.of(tr => !tr.docChanged || syncing.current ||
-            tr.newDoc.length <= current.current.maxLength ? tr : []),
           EditorView.updateListener.of(update => {
             if (update.docChanged && !syncing.current) current.current.onChange(update.state.doc.toString());
           }),

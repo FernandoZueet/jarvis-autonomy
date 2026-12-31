@@ -18,9 +18,8 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
   const [inventory, setInventory] = useState<TargetInventory>({default_agent: null, targets: []});
   const [inventoryError, setInventoryError] = useState(false);
   const retiredAiTarget = !!task && hasRetiredAiTarget(task);
-  const [target, setTarget] = useState(retiredAiTarget ? "__retired_ai_task__" : initial?.payload.target ?? "");
-  const [message, setMessage] = useState(initial?.payload.message ?? "");
-  const isSatellite = target.startsWith("assist_satellite.");
+  const retiredSatellite = !!initial?.payload.target?.startsWith("assist_satellite.");
+  const [target, setTarget] = useState(retiredAiTarget || retiredSatellite ? "__retired_ai_task__" : initial?.payload.target ?? "");
   useEffect(() => {
     const controller = new AbortController();
     api<TargetInventory>("tasks/targets", { signal: controller.signal })
@@ -40,18 +39,11 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     return () => controller.abort();
   }, [legacySlug]);
   const [name, setName] = useState(initial?.name ?? "");
-  const [kind, setKind] = useState<Schedule["kind"]>(schedule?.kind ?? "interval");
+  const [kind, setKind] = useState<Exclude<Schedule["kind"], "state">>(schedule?.kind === "state" ? "interval" : schedule?.kind ?? "interval");
   const [seconds, setSeconds] = useState(String(schedule?.kind === "interval" ? schedule.seconds : 60));
   const [at, setAt] = useState(schedule?.kind === "once" ? localDate(new Date(schedule.at)) : localDate(new Date(Date.now() + 300_000)));
   const [expression, setExpression] = useState(schedule?.kind === "cron" ? schedule.expression : "0 9 * * *");
   const [timezone, setTimezone] = useState(schedule?.kind === "cron" ? schedule.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
-  const [eventEntity, setEventEntity] = useState(schedule?.kind === "state" ? schedule.entity_id : "");
-  const [eventFilter, setEventFilter] = useState(schedule?.kind === "state" && (schedule.above != null || schedule.below != null) ? "numeric" : "exact");
-  const [above, setAbove] = useState(schedule?.kind === "state" && schedule.above != null ? String(schedule.above) : "");
-  const [below, setBelow] = useState(schedule?.kind === "state" && schedule.below != null ? String(schedule.below) : "");
-  const [fromState, setFromState] = useState(schedule?.kind === "state" ? schedule.from_state ?? "" : "");
-  const [toState, setToState] = useState(schedule?.kind === "state" ? schedule.to_state ?? "" : "");
-  const [cooldown, setCooldown] = useState(String(schedule?.kind === "state" ? schedule.cooldown_seconds : 60));
   const [misfire, setMisfire] = useState<TaskInput["misfire"]>(initial?.misfire ?? "skip");
   const [formError, setFormError] = useState("");
 
@@ -71,33 +63,19 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
         setFormError("Enter an interval from 60 to 31,536,000 seconds."); return;
       }
       next = { kind, seconds: number };
-    } else if (kind === "state") {
-      const number = Number(cooldown);
-      if (!eventEntity || !(inventory.event_entities ?? []).includes(eventEntity)) { setFormError("Choose an entity exposed to Assist in Home Assistant."); return; }
-      if (!Number.isInteger(number) || number < 60 || number > 86400) { setFormError("Cooldown must be between 60 and 86,400 seconds."); return; }
-      if (eventFilter === "numeric") {
-        const lower = above.trim() ? Number(above) : null;
-        const upper = below.trim() ? Number(below) : null;
-        if ((lower == null && upper == null) || (lower != null && !Number.isFinite(lower)) || (upper != null && !Number.isFinite(upper)) ||
-            (lower != null && upper != null && lower >= upper)) { setFormError("Enter a valid finite numeric threshold or range."); return; }
-        next = {kind, entity_id: eventEntity, above: lower, below: upper, cooldown_seconds: number};
-      } else {
-        if ((!fromState && !toState) || (fromState && fromState === toState)) { setFormError("Enter at least one exact transition state; states must differ."); return; }
-        next = {kind, entity_id: eventEntity, from_state: fromState || null, to_state: toState || null, cooldown_seconds: number};
-      }
     } else {
       next = { kind, expression: expression.trim(), timezone: timezone.trim() };
     }
     if (legacyStatus !== "ready") return;
-    if (target === "__retired_ai_task__") { setFormError("Choose a new destination for this retired AI Task."); return; }
+    if (target === "__retired_ai_task__") { setFormError("Choose a new conversation agent for this retired destination."); return; }
+    if (Array.from(prompt).length > 8000) { setFormError("Prompt template must not exceed 8000 characters."); return; }
     if (target && !prompt.trim()) { setFormError("A destination requires a prompt."); return; }
-    if (isSatellite && !message.trim()) { setFormError("Enter an opening message."); return; }
     const jinja = ["{{", "{%", "{#"].some(marker => prompt.includes(marker));
     if (!jinja && prompt.trim().length > 3000) { setFormError("Plain text must not exceed 3000 characters."); return; }
     const source: Partial<TaskInput> = prompt.trim() ? {prompt: prompt.trim(),
       ...(jinja && initial?.payload.variables ? {variables: initial.payload.variables} : {})} : {};
-    onSave({ name: name.trim(), schedule: next, misfire: kind === "state" ? "skip" : misfire, ...source,
-      ...(target ? {target} : {}), ...(isSatellite ? {message: message.trim()} : {}) });
+    onSave({ name: name.trim(), schedule: next, misfire, ...source,
+      ...(target ? {target} : {}) });
   }
 
   return <section className="panel form-panel" aria-labelledby="form-title">
@@ -107,19 +85,17 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
         <label className="field">Name<input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Morning check" /></label>
         <label className="field">Destination<select value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">Default conversation agent{inventory.default_agent ? " · " + inventory.default_agent : ""}</option>
-          {target === "__retired_ai_task__" && <option value="__retired_ai_task__" disabled>Choose a new destination (retired AI Task)</option>}
+          {target === "__retired_ai_task__" && <option value="__retired_ai_task__" disabled>Choose a conversation agent (retired destination)</option>}
           {target && target !== "__retired_ai_task__" && !inventory.targets.includes(target) && <option value={target}>{target} (not currently available)</option>}
           <optgroup label="Process with conversation agent">{inventory.targets.filter(id => id.startsWith("conversation.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
-          <optgroup label="Start voice conversation">{inventory.targets.filter(id => id.startsWith("assist_satellite.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
-        </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Satellites use their own Assist pipeline."}</small></label>
-        {retiredAiTarget && <p className="muted">AI Task is now reserved for improving editor text. This retired task must be saved with a new destination before enabling it again.</p>}
-        {isSatellite && <label className="field">Opening message<textarea required rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Would you like to hear the news?" /><small>This is spoken before listening for your answer.</small></label>}
-        <PromptTemplateField task label={isSatellite ? "AI context / prompt" : "AI prompt"} value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." />
+        </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Choose a conversation agent."}</small></label>
+        {(retiredAiTarget || retiredSatellite || schedule?.kind === "state") && <p className="muted">This task uses a retired destination or schedule. Choose a supported destination and schedule before enabling it.</p>}
+        <PromptTemplateField task label="AI prompt" value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." />
         {legacyStatus === "loading" && <p className="muted" role="status">Loading the previous saved prompt…</p>}
         {legacyStatus === "error" && <p className="error" role="alert">Unable to load the previous saved prompt. Cancel and try again.</p>}
         {legacySlug && legacyStatus === "ready" && <p className="muted">Saving copies the current template into this task. Future edits to the saved prompt will not affect this copy.</p>}
-        <label className="field">Schedule<select value={kind} onChange={e => setKind(e.target.value as Schedule["kind"])}>
-          <option value="interval">Recurring interval</option><option value="once">One time</option><option value="cron">Cron expression</option><option value="state">Home Assistant state change</option>
+        <label className="field">Schedule<select value={kind} onChange={e => setKind(e.target.value as Exclude<Schedule["kind"], "state">)}>
+          <option value="interval">Recurring interval</option><option value="once">One time</option><option value="cron">Cron expression</option>
         </select></label>
         {kind === "interval" && <label className="field">Interval in seconds<input type="number" required min={60} max={31536000} step={1} value={seconds} onChange={e => setSeconds(e.target.value)} />
           <small>60 = 1 minute · 3600 = 1 hour · 86400 = 1 day</small></label>}
@@ -130,32 +106,9 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
           <label className="field">Timezone<input required maxLength={100} value={timezone} onChange={e => setTimezone(e.target.value)} placeholder="America/Sao_Paulo" />
             <small>IANA timezone, e.g. America/Sao_Paulo.</small></label>
         </div>}
-        {kind === "state" && <>
-          <label className="field">Event entity<select required value={eventEntity} onChange={e => setEventEntity(e.target.value)}>
-            <option value="">Select an Assist-exposed entity</option>
-            {eventEntity && !(inventory.event_entities ?? []).includes(eventEntity) && <option value={eventEntity}>{eventEntity} (not exposed)</option>}
-            {(inventory.event_entities ?? []).map(id => <option value={id} key={id}>{id}</option>)}
-          </select><small>Manage event entities in Home Assistant's Assist exposure settings.</small></label>
-          <label className="field">Transition type<select value={eventFilter} onChange={e => setEventFilter(e.target.value)}>
-            <option value="exact">Exact state</option><option value="numeric">Numeric threshold or range</option>
-          </select></label>
-          {eventFilter === "numeric" ? <>
-            <div className="form-grid">
-              <label className="field">Above<input type="number" step="any" value={above} onChange={e => setAbove(e.target.value)} placeholder="Optional minimum" /></label>
-              <label className="field">Below<input type="number" step="any" value={below} onChange={e => setBelow(e.target.value)} placeholder="Optional maximum" /></label>
-            </div><small>Enter at least one threshold. Fires when a numeric value moves from outside to inside the exclusive range.</small>
-          </> : <>
-          <div className="form-grid">
-            <label className="field">From state<input value={fromState} maxLength={255} onChange={e => setFromState(e.target.value)} placeholder="e.g. off (optional)" /></label>
-            <label className="field">To state<input value={toState} maxLength={255} onChange={e => setToState(e.target.value)} placeholder="e.g. on (optional)" /></label>
-          </div>
-          <small>At least one exact state required. Blank means any state.</small>
-          </>}
-          <label className="field">Cooldown in seconds<input type="number" required min={60} max={86400} value={cooldown} onChange={e => setCooldown(e.target.value)} /><small>Live transitions only; missed events are never replayed.</small></label>
-        </>}
-        {kind !== "state" && <label className="field">Missed executions<select value={misfire} onChange={e => setMisfire(e.target.value as TaskInput["misfire"])}>
+        <label className="field">Missed executions<select value={misfire} onChange={e => setMisfire(e.target.value as TaskInput["misfire"])}>
           <option value="skip">Skip when late (recommended)</option><option value="run_once">Run once if less than 24 hours late</option>
-        </select></label>}
+        </select></label>
         {formError && <p className="error" role="alert">{formError}</p>}
         {!task && <p className="muted">New tasks are disabled until you enable them.</p>}
         <div className="actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={legacyStatus !== "ready"}>{busy ? "Saving…" : "Save task"}</button></div>

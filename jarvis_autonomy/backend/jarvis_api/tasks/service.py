@@ -8,7 +8,7 @@ from pydantic import Field
 from ..panel import PanelActor
 from ..prompts.models import MAX_TEMPLATE, Slug, Variables
 from .dispatch import PROMPT_HANDLER, PROMPT_MAX_LENGTH, TargetFields
-from .models import Model, Run, Schedule, Task, TaskDefinition, retired_ai_task, RETIRED_AI_TASK_ERROR
+from .models import Model, Run, Schedule, Task, TaskDefinition, StateTrigger, retired_ai_task, RETIRED_AI_TASK_ERROR
 from .scheduler import TaskScheduler
 from .store import TaskConflict, TaskStore
 
@@ -24,6 +24,10 @@ class TaskInput(TargetFields, Variables):
     prompt_slug: Slug | None = None
 
     def definition(self, actor: PanelActor) -> TaskDefinition:
+        if isinstance(self.schedule, StateTrigger):
+            raise TaskConflict("State-change schedules are retired; choose a time schedule")
+        if self.target and self.target.startswith("assist_satellite."):
+            raise TaskConflict("Voice satellite destinations are retired; choose a conversation agent")
         prompt = self.prompt.strip() if self.prompt else None
         if self.prompt and not prompt:
             raise TaskConflict("Prompt cannot be blank")
@@ -76,9 +80,12 @@ class TaskService:
             raise TaskConflict("Unknown task action")
         return task
 
-    async def create(self, data: TaskInput, actor: PanelActor) -> Task:
-        return await to_thread(self.store.create, data.definition(actor), self.scheduler.now(),
-                               actor_id=actor.id)
+    async def create(self, data: TaskInput, actor: PanelActor, *, enabled: bool = False) -> Task:
+        task = await to_thread(self.store.create, data.definition(actor), self.scheduler.now(),
+                               enabled=enabled, actor_id=actor.id)
+        if enabled:
+            self.scheduler.wake()
+        return task
 
     async def edit(self, task_id: str, data: TaskInput, actor: PanelActor) -> Task:
         existing = await self._authorized_task(task_id, actor)
@@ -93,6 +100,8 @@ class TaskService:
 
     async def enable(self, task_id: str, data: SetEnabled, actor: PanelActor) -> Task:
         existing = await self._authorized_task(task_id, actor)
+        if data.enabled and (isinstance(existing.definition.schedule, StateTrigger) or str(existing.definition.payload.get("target", "")).startswith("assist_satellite.")):
+            raise TaskConflict("Retired task: choose a time schedule and conversation agent")
         if data.enabled and retired_ai_task(existing.definition.payload):
             raise TaskConflict(RETIRED_AI_TASK_ERROR)
         if data.enabled and existing.definition.handler == "ha.script":
@@ -112,6 +121,8 @@ class TaskService:
 
     async def run(self, task_id: str, actor: PanelActor) -> Run:
         existing = await self._authorized_task(task_id, actor)
+        if isinstance(existing.definition.schedule, StateTrigger) or str(existing.definition.payload.get("target", "")).startswith("assist_satellite."):
+            raise TaskConflict("Retired task: choose a time schedule and conversation agent")
         if existing.definition.handler == "ha.script":
             raise TaskConflict("Legacy script tasks must be converted to prompts")
         if retired_ai_task(existing.definition.payload):

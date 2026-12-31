@@ -6,12 +6,14 @@ export const promptEntityExample = "sensor.jarvis_autonomy_prompt_morning_briefi
 export const promptAttributeExample = "{{ state_attr('" + promptEntityExample + "', 'template') }}";
 export const promptNameExample = "{{ state_attr('" + promptEntityExample + "', 'name') }}";
 
-export function PromptTemplateField({label, value, onChange, disabled, placeholder, task = false}: TemplateEditorProps & {task?: boolean}) {
+export function PromptTemplateField({label, value, onChange, disabled, placeholder, maxLength = 8000, task = false}: TemplateEditorProps & {task?: boolean}) {
   const [improveSource, setImproveSource] = useState<string | null>(null);
+  const length = Array.from(value).length;
   return <div className="field">
     <div className="template-field-heading"><span>{label}</span><button type="button" disabled={disabled} onClick={() => setImproveSource(value)}>Improve with AI</button></div>
     <TemplateEditor label={label} large value={value} onChange={onChange} disabled={disabled} placeholder={placeholder} />
-    <small>{value.length}/8000 characters · Plain text or Jinja · Ctrl+Space for suggestions · Rendered by Home Assistant{task ? " · Plain text and rendered output: up to 3000 characters" : ""}</small>
+    <small>{length}/{maxLength} characters · Plain text or Jinja · Ctrl+Space for suggestions · Rendered by Home Assistant{task ? " · Plain text and rendered output: up to 3000 characters" : ""}</small>
+    {length > maxLength && <p className="error-banner" role="alert">The text exceeds the {maxLength} character limit. Shorten it before saving.</p>}
     <details className="template-reference">
       <summary>Reuse a saved prompt through its Home Assistant entity</summary>
       <p>Each saved prompt has a sensor with its slug as state. Use <code>state_attr()</code> to access a specific property, such as its template or name.</p>

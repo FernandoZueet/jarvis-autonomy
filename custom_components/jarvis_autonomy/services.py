@@ -33,8 +33,7 @@ DEFINITION = {
     vol.Optional("prompt"): vol.All(cv.string, vol.Length(min=1, max=8000)),
     vol.Optional("prompt_slug"): vol.Match(r"^[a-z][a-z0-9_]{0,99}$"),
     vol.Optional("variables"): dict,
-    vol.Optional("target"): vol.All(cv.entity_id, vol.Match(r"^(conversation|assist_satellite)\.[a-z0-9_]{1,100}$")),
-    vol.Optional("message"): vol.All(cv.string, vol.Length(min=1, max=1000)),
+    vol.Optional("target"): vol.All(cv.entity_id, vol.Match(r"^conversation\.[a-z0-9_]{1,100}$")),
 }
 ID = {vol.Required("task_id"): _task_id}
 SLUG = {vol.Required("slug"): vol.Match(r"^[a-z][a-z0-9_]{0,99}$")}

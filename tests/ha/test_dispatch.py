@@ -58,10 +58,8 @@ class DispatchTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(await run("conversation.other"), {"ok": True, "output": "Sunny."})
         self.assertEqual(self.calls[-1]["agent_id"], "conversation.other")
-        self.assertEqual(await run("assist_satellite.office", "Good morning"), {"ok": True})
-        self.assertEqual(self.calls[-1], {"entity_id": "assist_satellite.office",
-                                        "start_message": "Good morning", "extra_system_prompt": "Weather context"})
+        self.assertEqual(await run("assist_satellite.office", "Good morning"), {"ok": False})
         self.hass.states.async_set("binary_sensor.block", "on")
         self.assertEqual(await run("assist_satellite.office", "Good morning"), {"ok": False})
         self.assertEqual(await run("conversation.unapproved"), {"ok": False})
-        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(len(self.calls), 1)

@@ -30,11 +30,6 @@ create_task:
         entity:
           filter:
             - domain: conversation
-            - domain: assist_satellite
-    message:
-      selector:
-        text:
-          multiline: true
 update_task:
   fields:
     task_id:
@@ -70,11 +65,6 @@ update_task:
         entity:
           filter:
             - domain: conversation
-            - domain: assist_satellite
-    message:
-      selector:
-        text:
-          multiline: true
 set_task_enabled:
   fields:
     task_id:

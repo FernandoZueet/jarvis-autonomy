@@ -2,11 +2,10 @@ import { useState, type ReactNode } from "react";
 import "./help.css";
 import { promptAttributeExample, promptNameExample } from "../editor/PromptTemplateField";
 
-type Topic = "prompts" | "setup" | "tasks" | "events" | "memory" | "news" | "mcp" | "settings" | "security";
+type Topic = "prompts" | "setup" | "tasks" | "memory" | "news" | "mcp" | "settings" | "security";
 const topics: { id: Topic; title: string; detail: string }[] = [
   { id: "setup", title: "Connect Home Assistant", detail: "Connections & discovery" },
   { id: "tasks", title: "Tasks", detail: "Schedules & destinations" },
-  { id: "events", title: "Events", detail: "Assist exposure & triggers" },
   { id: "prompts", title: "Prompts", detail: "Jinja editor & examples" },
   { id: "memory", title: "Memory", detail: "Persistent context" },
   { id: "news", title: "News & feeds", detail: "Collection, read & cleanup" },
@@ -114,7 +113,7 @@ function PromptGuide() {
       <p>Enable the Tasks module and <code>tasks_create</code>. The agent may create a task with either <code>prompt_slug</code> or a direct <code>prompt</code>, not both. Saved prompts must be shared with MCP.</p>
       <Snippet label="tasks_create · arguments" value={taskArguments} />
       <blockquote className="help-quote">Create a task using morning_briefing every day at 8 AM, São Paulo time. Leave it disabled until I review it.</blockquote>
-      <p>A new task is disabled. Review its destination, schedule and instructions before enabling it in Tasks or explicitly asking the agent to use <code>tasks_set_enabled</code> on its task ID. An MCP client can manage only its own tasks.</p>
+      <p>Tasks created through MCP are enabled immediately. Review the destination, schedule and instructions when requesting a task. An MCP client can manage only its own tasks.</p>
       <Note>Disabling a tool stops new calls, not existing schedules. Disable the actual task to suspend it. Unsharing a prompt blocks future MCP-owned executions of that prompt.</Note>
     </Section>
     <Section title="Render from a Home Assistant automation">
@@ -163,38 +162,18 @@ function TasksGuide() {
         <div><strong>Once</strong><p>Run at a single date and time.</p></div>
         <div><strong>Interval</strong><p>Repeat every fixed number of seconds (minimum 60).</p></div>
         <div><strong>Cron</strong><p>Five numeric fields and an IANA time zone.</p><code>0 8 * * *</code><small>Every day at 8 AM.</small></div>
-        <div><strong>Home Assistant state change</strong><p>Assist-exposed entity transitions or exclusive numeric threshold crossings, with a cooldown of at least 60 seconds.</p></div>
       </div>
-      <p>Enter plain text or Jinja directly in the Tasks editor, with entity autocomplete. Use state_attr() to read a saved prompt sensor property (see Prompts). Native actions and MCP can also reference a saved prompt slug. Without either, the task records a test run without invoking AI. New tasks are disabled until enabled separately.</p>
+      <p>Enter plain text or Jinja directly in the Tasks editor, with entity autocomplete. Use state_attr() to read a saved prompt sensor property (see Prompts). Native actions and MCP can also reference a saved prompt slug. Without either, the task records a test run without invoking AI. Tasks created in the panel are disabled until enabled separately; MCP-created tasks are enabled immediately.</p>
     </Section>
     <Section title="Choose what happens at execution">
       <div className="help-destinations">
         <div><span className="help-tag">Process</span><h3>Conversation agent</h3><code>conversation.process</code><p>Processes a prompt through the default or specifically approved agent. Its own tool permissions govern what actions it can take. Plain speech output is stored in run history.</p></div>
-        <div><span className="help-tag">Speak</span><h3>Assist satellite</h3><code>assist_satellite.start_conversation</code><p>An approved, idle satellite speaks a literal opening message, then listens with its own pipeline. The rendered prompt supplies conversation context.</p></div>
       </div>
-      <Note>Choose destinations in Jarvis Settings. The optional binary block sensor allows a satellite start only when off; on, unknown, unavailable or missing blocks it. AI Task is reserved for Improve with AI in the editors. Older AI Task destinations are disabled until edited.</Note>
+      <Note>Choose the default conversation agent in Jarvis Settings. Retired state schedules and satellite destinations are disabled until edited. AI Task is reserved for Improve with AI.</Note>
     </Section>
     <Section title="Examples">
       <p>Create a daily task from a native action, then review and enable the returned task ID.</p>
       <Snippet label="Home Assistant action · YAML" value={'action: jarvis_autonomy.create_task\ndata:\n  name: Morning briefing\n  prompt_slug: morning_briefing\n  schedule:\n    kind: cron\n    expression: "0 8 * * *"\n    timezone: America/Sao_Paulo\nresponse_variable: task'} />
-    </Section>
-  </>;
-}
-
-function EventsGuide() {
-  return <>
-    <Section title="Use entities already exposed to Assist">
-      <Steps>
-        <Step title="Expose the entity in Home Assistant"><p>Open Settings → Voice assistants → Expose and expose the entity to Assist. Jarvis uses that same authorization; there is no separate event-entity list.</p></Step>
-        <Step title="Create a state-change task"><p>Choose Home Assistant state change, select the exposed entity, configure the transition or numeric threshold, and set a cooldown. Enable the task after reviewing it.</p></Step>
-        <Step title="Control monitoring"><p>Jarvis subscribes only to exposed entities used by enabled tasks. Revoking exposure stops event delivery without deleting the task; restoring exposure permits live events again.</p></Step>
-      </Steps>
-      <Tool name="events_list_entities">List entity IDs exposed to Assist. No history or live state data is returned.</Tool>
-    </Section>
-    <Section title="Example">
-      <p>A state-triggered task can react to a contact sensor opening. Expose the entity to Assist in Home Assistant first; substitute your own entity ID.</p>
-      <Snippet label="Home Assistant action · YAML" value={'action: jarvis_autonomy.create_task\ndata:\n  name: Front door check\n  schedule:\n    kind: state\n    entity_id: binary_sensor.front_door\n    from_state: "off"\n    to_state: "on"\n    cooldown_seconds: 120\n  prompt: Check whether the front door should be open.'} />
-      <p>State tasks react to live changes, not historical replay. State values are not automatically inserted into the prompt; use inline Jinja to read current state. For immediate testing of an enabled task, use Run now and inspect execution history.</p>
     </Section>
   </>;
 }
@@ -239,8 +218,6 @@ function SettingsGuide() {
       <div className="help-card-grid">
         <div><h3>Conversation agent</h3><p>Default destination for scheduled AI prompts.</p></div>
         <div><h3>AI Task</h3><p>Generates or improves draft text manually in either prompt editor.</p></div>
-        <div><h3>Conversation block sensor</h3><p>Satellite conversations are blocked unless the configured binary sensor is off.</p></div>
-        <div><h3>Allowed destinations</h3><p>Additional agents and satellites that scheduled prompts may target.</p></div>
       </div>
       <p>Assist exposure is managed in Home Assistant, not in Jarvis Settings.</p>
     </Section>
@@ -271,9 +248,8 @@ function SecurityGuide() {
         <details><summary>The AI cannot find a prompt.</summary><p>Check MCP client discovery, the Prompts module and individual tool toggles, and that the prompt is shared. Reload the MCP Client integration if its cached list is stale.</p></details>
         <details><summary>Rendering is unavailable or fails.</summary><p>Check the native integration connection. For MCP rendering, also check <code>mcp_allow_prompts</code>. Check actual entity IDs and syntax in the Jinja template.</p></details>
         <details><summary>A scheduled task did not call the AI.</summary><p>Check task enablement, execution history, approved destination and any saved prompt rendering errors. A record-only task intentionally never calls AI. MCP-owned real dispatch additionally requires prompt permission.</p></details>
-        <details><summary>The Assist satellite did not speak.</summary><p>Check the selected approved satellite supports conversation starts, is idle, has a configured pipeline and an opening message, and the configured block sensor is off.</p></details>
         <details><summary>A feed does not refresh.</summary><p>Check it is enabled and use a direct public feed URL without redirects or credentials. Poll now queues work; reload after the worker finishes. Review the reported feed error.</p></details>
-        <details><summary>Where do I see execution status?</summary><p>Open task run history and the Overview page. The integration also exposes health, active/failed tasks, next execution, memory, unread news, active feeds and prompt counts as native sensors. Event tasks waiting for a transition have no next execution timestamp.</p></details>
+        <details><summary>Where do I see execution status?</summary><p>Open task run history and the Overview page. The integration also exposes health, active/failed tasks, next execution, memory, unread news, active feeds and prompt counts as native sensors.</p></details>
       </div>
     </Section>
   </>;
@@ -291,7 +267,6 @@ export function HelpPage() {
         {topic === "prompts" && <PromptGuide />}
         {topic === "setup" && <SetupGuide />}
         {topic === "tasks" && <TasksGuide />}
-        {topic === "events" && <EventsGuide />}
         {topic === "memory" && <MemoryGuide />}
         {topic === "news" && <NewsGuide />}
         {topic === "mcp" && <McpGuide />}

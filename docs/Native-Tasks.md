@@ -1,15 +1,14 @@
 # Native tasks and conversation prompts
 
 App and companion integration 0.7.0 schedule text prompts for the selected Home
-Assistant conversation agent or an explicitly allowed Assist satellite. Jarvis does not host an LLM or execute scripts.
+Assistant conversation agent. Jarvis does not host an LLM or execute scripts.
 One Jarvis integration configuration is supported per Home Assistant instance.
 
 ## Setup
 
 1. Back up and update both components to 0.10.0.
 2. Start the app and confirm automatic integration discovery; reload an existing entry.
-3. Open Jarvis Settings. Select the default conversation agent and
-   optional additional destinations and binary conversation block sensor.
+3. Open Jarvis Settings. Select the default conversation agent.
 4. Use a trusted agent; its own permissions determine the effects of a prompt.
 
 No manual credentials are required. Pause scheduled-task AI dispatch with the daily
@@ -47,9 +46,8 @@ data:
 Enable the returned task ID using `jarvis_autonomy.set_task_enabled`, or
 use the React panel. The panel also supports creating, editing and running
 prompt tasks. The prompt field accepts plain text or Jinja (evaluated by HA at execution), with a 3,000-character limit; omitting it creates a
-side-effect-free record-only test. Use the optional `target` field to select an allowed conversation entity or
-Assist satellite. For a satellite, provide an opening `message` as well as
-the prompt, which supplies the agent context. Named Jinja prompt references
+side-effect-free record-only test. Use the optional `target` field for an allowed conversation entity.
+Named Jinja prompt references
 (`prompt_slug`) are now supported in 0.8.0; see [Prompts](Prompts.md).
 
 ## Execution and safety
@@ -58,35 +56,12 @@ The app hands one claimed occurrence to the integration's background worker.
 For an agent, the integration calls `conversation.process` with the prompt
 as text and the selected entity ID (or the configured default). The response's
 plain speech text (up to 4,000 characters) is retained in execution history.
-For a satellite, it calls `assist_satellite.start_conversation` with
-`start_message` and `extra_system_prompt`. The satellite speaks the opening
-message, then listens, using its own pipeline and conversation agent.
-A successful dispatch means the start action completed, not that a user
-responded. An idle satellite supporting START_CONVERSATION is required.
-The optional global binary sensor blocks proactive satellite starts unless
-its state is off. The worker checks the allowed destination list and sensor
-at execution time, independently of the panel. No arbitrary service names
-are accepted. AI Task entities are reserved for manual editor improvements and cannot receive scheduled tasks. Older AI Task schedules are disabled and must be edited before re-enabling.
-
-Example:
-
-```yaml
-action: jarvis_autonomy.create_task
-data:
-  name: Morning voice check-in
-  prompt: Ask whether the user would like a summary of today's weather.
-  target: assist_satellite.office
-  message: Good morning! Would you like a weather update?
-  schedule:
-    kind: cron
-    expression: "0 8 * * *"
-    timezone: America/Sao_Paulo
-```
+The worker checks the configured destination at execution time. No arbitrary service names are accepted. AI Task entities are reserved for manual editor improvements. Legacy AI Task, state-change and satellite tasks are disabled and must be edited before re-enabling.
 
 The worker polls every five seconds, waits up to 45 seconds for the agent,
 and the scheduler caps the total handoff at 60 seconds. Missing/unavailable
 agents are not silently replaced. A timeout does not undo external effects.
-A lost response is not replayed. New tasks are disabled by default. The
+A lost response is not replayed. Tasks created in the panel or through the native API are disabled by default; MCP-created tasks are enabled immediately. The
 shared Ingress panel is not a role-based authorization system: configuring an
 agent permits authorized panel users to schedule prompts through that agent.
 MCP-created prompts require additional opt-in (see [MCP Tools](MCP-Tools.md)).
@@ -105,4 +80,3 @@ still require runtime verification.
 
 References:
 - https://www.home-assistant.io/actions/conversation.process/
-- https://www.home-assistant.io/actions/assist_satellite.start_conversation/
