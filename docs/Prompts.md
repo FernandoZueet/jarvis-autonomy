@@ -35,7 +35,7 @@ Today is a working day.
 Prepare a short summary of today's conditions.
 ```
 
-The entity IDs in this example must match the local HA installation. The panel uses CodeMirror with Jinja syntax highlighting and entity autocomplete from the authenticated Home Assistant metadata catalog. Type an entity ID inside a template or press Ctrl+Space for suggestions. No entity state values or credentials are sent to the editor.
+The entity IDs in this example must match the local HA installation. Both the Tasks and Prompts panel use the same CodeMirror editor with Jinja syntax highlighting and entity autocomplete from the authenticated Home Assistant metadata catalog. Type an entity ID inside a template or press Ctrl+Space for suggestions. No entity state values or credentials are sent to the editor.
 Save the template directly in the editor. No variable configuration is
 required: use plain text, entity states and Home Assistant Jinja functions.
 The draft preview API remains available for API clients; it is not part of
@@ -86,7 +86,16 @@ sensor, and custom attributes are excluded from Recorder history.
 
 ```jinja
 {{ state_attr('sensor.jarvis_autonomy_prompt_morning_briefing', 'template') }}
+{{ state_attr('sensor.jarvis_autonomy_prompt_morning_briefing', 'name') }}
 ```
+
+Use these expressions directly in either the Tasks or Prompts editor to read
+a specific saved prompt property. The `template` attribute is raw text:
+if it contains Jinja syntax, that syntax is not evaluated a second time.
+To render the saved Jinja template itself, call the native
+`jarvis_autonomy.render_prompt` action or use an authorized saved-slug task.
+Sensor-based references are not tracked as dependencies; deleting the prompt
+or renaming its entity can break the expression.
 
 All saved prompts are visible through HA states, even if not shared with MCP.
 Do not put secrets in prompts. Entity IDs may differ if renamed or already used.

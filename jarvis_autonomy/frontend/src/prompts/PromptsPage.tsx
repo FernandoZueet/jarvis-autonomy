@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { TemplateEditor } from "../editor/TemplateEditor";
+import { PromptTemplateField } from "../editor/PromptTemplateField";
 import { api, errorMessage } from "../api";
 import { dateLabel } from "../tasks/types";
 import type { Prompt, PromptRevision, PromptSummary } from "./types";
@@ -51,7 +51,7 @@ export function PromptsPage() {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft) return;
-    if (!draft.template.trim()) { setError("Enter a Jinja template."); return; }
+    if (!draft.template.trim()) { setError("Enter a prompt template."); return; }
     const {slug, revision, ...body} = draft;
     void action(async () => {
       const result = await api<Prompt>(revision ? url(slug) : "prompts", {
@@ -77,7 +77,7 @@ export function PromptsPage() {
             <label className="field">Slug<input required readOnly={!!draft.revision} pattern="[a-z][a-z0-9_]{0,99}" maxLength={100} value={draft.slug} onChange={e => field("slug", e.target.value)} placeholder="morning_briefing"/><small>Stable identifier. Lowercase letters, numbers and underscores.</small></label>
           </div>
           <label className="field">Description<input maxLength={500} value={draft.description} onChange={e => field("description", e.target.value)} placeholder="Summarize the morning conditions"/></label>
-          <div className="field"><span>Jinja template</span><TemplateEditor label="Jinja template" large disabled={busy} value={draft.template} onChange={value => field("template", value)} placeholder="Today is {{ now() }}. Outdoor temperature: {{ states('sensor.outdoor_temperature') }}."/><small>{draft.template.length}/8000 characters · Ctrl+Space for suggestions · Rendered by Home Assistant</small></div>
+          <PromptTemplateField label="Prompt template" disabled={busy} value={draft.template} onChange={value => field("template", value)} placeholder="Today is {{ now() }}. Outdoor temperature: {{ states('sensor.outdoor_temperature') }}." />
           <label className="prompt-check"><input type="checkbox" checked={draft.mcp_enabled} onChange={e => field("mcp_enabled", e.target.checked)}/> Share this prompt with MCP</label>
           <p className="muted">Only trusted users should edit templates. Sharing allows enabled MCP tools to read the metadata and render this prompt; the raw template is not exposed.</p>
           <div className="actions">

@@ -25,6 +25,18 @@ class RenderTests(IsolatedAsyncioTestCase):
         self.assertEqual(await async_render_prompt(self.hass, "{{ variables.text }}",
                                                   {"text": "{{ 1 + 1 }}"}), "{{ 1 + 1 }}")
 
+    async def test_saved_prompt_entity_attributes_are_read_as_raw_data(self):
+        entity = "sensor.jarvis_autonomy_prompt_morning_briefing"
+        template = "Temperature: {{ states('sensor.temperature') }}"
+        self.hass.states.async_set(entity, "morning_briefing", {
+            "name": "Morning briefing", "template": template, "revision": 1,
+        })
+        self.assertEqual(await async_render_prompt(self.hass,
+            f"{{{{ state_attr('{entity}', 'name') }}}}", {}), "Morning briefing")
+        self.assertEqual(await async_render_prompt(self.hass,
+            f"{{{{ state_attr('{entity}', 'template') }}}}", {}), template)
+        self.assertEqual(await async_render_prompt(self.hass, template, {}), "Temperature: 24")
+
     async def test_invalid_or_oversized_output(self):
         with self.assertRaises(Exception):
             await async_render_prompt(self.hass, "{{ missing }}", {})

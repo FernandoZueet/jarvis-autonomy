@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import "./help.css";
+import { promptAttributeExample, promptNameExample } from "../editor/PromptTemplateField";
 
 type Topic = "prompts" | "setup" | "tasks" | "events" | "memory" | "news" | "mcp" | "settings" | "security";
 const topics: { id: Topic; title: string; detail: string }[] = [
@@ -79,6 +80,13 @@ function PromptGuide() {
       </Steps>
       <Note>Slugs cannot be renamed; the name and template can be edited. The latest 20 revisions are retained. A prompt referenced by a task cannot be deleted.</Note>
     </Section>
+    <Section title="Read a saved prompt through its entity">
+      <p>Both Tasks and Prompts use the same Jinja editor with entity autocomplete. In either editor, use Home Assistant's <code>state_attr()</code> function to retrieve a property of a saved prompt sensor.</p>
+      <Snippet label="Read the raw template" value={promptAttributeExample} />
+      <Snippet label="Read the prompt name" value={promptNameExample} />
+      <p>Use the actual entity ID from Home Assistant. The sensor state is the slug, and its attributes include <code>name</code>, <code>description</code>, <code>template</code> and <code>revision</code>. Updates synchronize on the next 60-second refresh.</p>
+      <Note>The template attribute returns raw text, not a second rendered Jinja template. For fully rendered saved prompts, use the native render action or an authorized saved-slug task. Entity-based references are not tracked as task dependencies; deleting the sensor's prompt can break the reference.</Note>
+    </Section>
     <Section title="Expose a saved prompt to the AI with MCP">
       <div className="help-gates">
         <div><strong>1. Share prompt</strong><small>Turn on Share this prompt with MCP in its editor.</small></div>
@@ -149,7 +157,7 @@ function TasksGuide() {
         <div><strong>Cron</strong><p>Five numeric fields and an IANA time zone.</p><code>0 8 * * *</code><small>Every day at 8 AM.</small></div>
         <div><strong>Home Assistant state change</strong><p>Assist-exposed entity transitions or exclusive numeric threshold crossings, with a cooldown of at least 60 seconds.</p></div>
       </div>
-      <p>Enter plain text or Jinja directly in the Tasks editor. Native actions and MCP can also reference a saved prompt slug. Without either, the task records a test run without invoking AI. New tasks are disabled until enabled separately.</p>
+      <p>Enter plain text or Jinja directly in the Tasks editor, with entity autocomplete. Use state_attr() to read a saved prompt sensor property (see Prompts). Native actions and MCP can also reference a saved prompt slug. Without either, the task records a test run without invoking AI. New tasks are disabled until enabled separately.</p>
     </Section>
     <Section title="Choose what happens at execution">
       <div className="help-destinations">

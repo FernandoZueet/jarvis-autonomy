@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { TemplateEditor } from "../editor/TemplateEditor";
+import { PromptTemplateField } from "../editor/PromptTemplateField";
 import type { Schedule, Task, TaskInput, TargetInventory } from "./types";
 import { api } from "../api";
 import type { Prompt } from "../prompts/types";
@@ -112,7 +112,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
           <optgroup label="Start voice conversation">{inventory.targets.filter(id => id.startsWith("assist_satellite.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
         </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Satellites use their own Assist pipeline."}</small></label>
         {isSatellite && <label className="field">Opening message<textarea required rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} placeholder="Would you like to hear the news?" /><small>This is spoken before listening for your answer.</small></label>}
-        <div className="field"><span>{isSatellite ? "AI context / prompt" : "AI prompt"}</span><TemplateEditor label={isSatellite ? "AI context / prompt" : "AI prompt"} value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." /><small>Plain text or Jinja. Ctrl+Space for suggestions. Plain text and rendered output: up to 3000 characters; templates: up to 8000.</small></div>
+        <PromptTemplateField task label={isSatellite ? "AI context / prompt" : "AI prompt"} value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." />
         {legacyStatus === "loading" && <p className="muted" role="status">Loading the previous saved prompt…</p>}
         {legacyStatus === "error" && <p className="error" role="alert">Unable to load the previous saved prompt. Cancel and try again.</p>}
         {legacySlug && legacyStatus === "ready" && <p className="muted">Saving copies the current template into this task. Future edits to the saved prompt will not affect this copy.</p>}

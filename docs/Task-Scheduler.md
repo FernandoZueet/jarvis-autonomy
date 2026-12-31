@@ -66,6 +66,13 @@ one-time date or a cron expression. Enable the task, select **Run now** to
 run the text prompt (or record-only test), or wait until its scheduled time and refresh the list.
 **History** displays real persisted outcomes. A new task is disabled by default.
 
+The task prompt uses the same Jinja editor and entity autocomplete as saved
+prompts. To retrieve a specific saved prompt property, use its Home Assistant
+sensor in an expression such as
+`{{ state_attr('sensor.jarvis_autonomy_prompt_morning_briefing', 'template') }}`.
+Use the actual entity ID. This returns raw text, not recursively rendered
+Jinja; see [Home Assistant entities](Prompts.md#home-assistant-entities).
+
 All routes below use the relative Ingress URL and require the authenticated
 Home Assistant user context (or the explicit loopback-only development mode).
 Mutation requests require the custom `X-Jarvis-Panel: 1` header, reject
