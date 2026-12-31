@@ -182,3 +182,25 @@ def test_mcp_rejects_retired_state_and_voice_tasks(tmp_path):
         assert call(client, "tasks_create", {"name": "Door", "schedule_kind": "state", "event_entity_id": "sensor.door"}).get("isError")
         assert call(client, "tasks_create", {"name": "Voice", "schedule_kind": "interval", "interval_seconds": 60,
                     "prompt": "Hello", "target": "assist_satellite.office", "message": "Hello"}).get("isError")
+
+
+def test_panel_distinguishes_enabled_tools_from_actual_exposure(tmp_path):
+    app = create_app(Settings(data_dir=tmp_path))
+    with TestClient(app, base_url=URL, client=("172.30.32.2", 1234)) as client:
+        response = client.get("/api/v1/mcp/policy", headers=PANEL)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["configured"] is False
+        memory = next(module for module in data["modules"] if module["id"] == "memory")
+        assert memory["enabled"] and all(tool["enabled"] for tool in memory["tools"])
+        assert not any(tool["exposed"] for tool in memory["tools"])
+
+    configured = create_app(Settings(data_dir=tmp_path, mcp_token=TOKEN))
+    with TestClient(configured, base_url=URL, client=("172.30.32.2", 1234)) as client:
+        data = client.get("/api/v1/mcp/policy", headers=PANEL).json()
+        memory = next(module for module in data["modules"] if module["id"] == "memory")
+        assert data["configured"] and all(tool["exposed"] for tool in memory["tools"])
+        policy(client, "memory_get", False)
+        memory = next(module for module in client.get("/api/v1/mcp/policy", headers=PANEL).json()["modules"] if module["id"] == "memory")
+        assert sum(tool["enabled"] for tool in memory["tools"]) == len(memory["tools"]) - 1
+        assert sum(tool["exposed"] for tool in memory["tools"]) == len(memory["tools"]) - 1
