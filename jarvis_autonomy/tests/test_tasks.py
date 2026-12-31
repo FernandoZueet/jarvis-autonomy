@@ -177,3 +177,20 @@ def test_loop_wakes_and_cancellation_is_recorded(store):
         assert store.history(task.id)[0].status == "interrupted"
         assert store.get(task.id).next_run == NOW + 120
     asyncio.run(exercise())
+
+
+def test_completed_one_off_retention_preserves_recurring_and_failures(store):
+    one = Once(at=datetime.fromtimestamp(NOW + 60, UTC))
+    task = store.create(definition(one, retention_days=1), NOW, enabled=True)
+    _, run = store.claim(NOW + 60)
+    store.finish(run.id, NOW + 61, "succeeded")
+    failed = store.create(definition(one, retention_days=1), NOW, enabled=True)
+    _, failed_run = store.claim(NOW + 60)
+    store.finish(failed_run.id, NOW + 61, "failed")
+    recurring = store.create(definition(Interval(seconds=60), retention_days=1), NOW, enabled=True)
+    assert store.cleanup_completed(NOW + 61 + 86399) == 0
+    assert store.cleanup_completed(NOW + 61 + 86400) == 1
+    with pytest.raises(TaskNotFound):
+        store.get(task.id)
+    assert store.get(recurring.id).enabled
+    assert not store.get(failed.id).enabled

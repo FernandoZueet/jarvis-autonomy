@@ -66,7 +66,13 @@ export function PromptsPage() {
   const visible = items.filter(item => (item.name + " " + item.slug + " " + item.description).toLowerCase().includes(query.toLowerCase()));
   return <>
     <div className="page-heading"><div><h1>Prompts</h1><p className="muted">Reusable Jinja templates for tasks and assistants.</p></div>
-      <button className="primary" disabled={busy || !!draft} onClick={() => open(blank())}>+ New prompt</button></div>
+      <div className="actions"><button disabled={busy || loading || !items.length} onClick={() => void action(async () => {
+        const prompts = await Promise.all(items.map(item => api<Prompt>(url(item.slug))));
+        const objectUrl = URL.createObjectURL(new Blob([JSON.stringify({version: 1, prompts}, null, 2)], {type: "application/json"}));
+        const link = document.createElement("a"); link.href = objectUrl; link.download = "jarvis-prompts.json"; link.click();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        setNotice("Prompts exported.");
+      })}>Export all prompts</button><button className="primary" disabled={busy || !!draft} onClick={() => open(blank())}>+ New prompt</button></div></div>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {draft && <section className="panel form-panel">

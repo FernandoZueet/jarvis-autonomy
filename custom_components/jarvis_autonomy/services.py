@@ -29,6 +29,7 @@ def _task_id(value: str) -> str:
 DEFINITION = {
     vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=120)),
     vol.Required("schedule"): dict,
+    vol.Optional("retention_days", default=1): vol.All(int, vol.Range(min=1, max=3650)),
     vol.Optional("misfire", default="skip"): vol.In(("skip", "run_once")),
     vol.Optional("prompt"): vol.All(cv.string, vol.Length(min=1, max=8000)),
     vol.Optional("target"): vol.All(cv.entity_id, vol.Match(r"^conversation\.[a-z0-9_]{1,100}$")),
@@ -72,7 +73,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             if body_fields is not None:
                 body = {key: call.data[key] for key in body_fields if key in call.data}
             elif definition:
-                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "prompt", "target") if key in call.data}
+                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "prompt", "target", "retention_days") if key in call.data}
             elif enabled:
                 body = {"enabled": call.data["enabled"]}
             path = path_template.format(**call.data)

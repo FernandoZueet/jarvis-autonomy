@@ -8,15 +8,8 @@ reload the page to check the result. Manual polling is limited to once per
 minute after the previous completed poll.
 
 - Up to 50 feeds, with intervals from 5 to 1,440 minutes.
-- Retention from 1 to 90 days (based on the first time an article was saved).
-- Optional per-feed **Delete prior-day articles at midnight** removes
-  non-favorite articles collected before the current local day. It is off
-  by default and applies even to disabled feeds. Cleanup runs on startup,
-  when enabled or settings change, and approximately once a minute; a poll
-  spanning midnight keeps articles first saved on the new day. Supply the
-  Home Assistant IANA timezone (e.g. `America/Sao_Paulo`) or leave blank to
-  use the app's `TZ` runtime setting (UTC fallback). Calendar dates, not
-  elapsed 24-hour periods, are used across DST transitions.
+- Retention from 1 to 90 days, default 1 day (based on the first time an article was saved).
+- Legacy per-feed midnight cleanup settings are no longer exposed in the panel; existing settings are preserved and can still apply.
 - Up to 500 articles and 3,000 recent deduplication fingerprints per feed.
 - Read/unread status, individual article deletion, favorites, feed filter, literal title/summary search and
   paged browsing. Favorites survive age-based retention; the hard storage cap
@@ -46,8 +39,7 @@ creation, editing, deletion, queued refresh, and saved article search/read
 status/favorites. Remote feed content is treated as untrusted source material;
 it is never interpreted as template source or executed as a command.
 
-Feeds are private to the app by default. Enable **Share articles from this
-feed with MCP** explicitly, then enable the News MCP module and individual tools. Read-only discovery and retrieval tools are
+New feeds are shared with MCP by default; turn off **Share articles from this feed with MCP** to keep them private. Existing feed settings are preserved. Enable the News MCP module and individual tools. Read-only discovery and retrieval tools are
 `news_list_feeds`, `news_search`, and `news_get_article`. The optional
 `news_mark_read` action marks a shared article as read by `article_id`; it is
 independently disabled by default and does not expose delete/favorite actions. Feed URLs are
@@ -81,5 +73,3 @@ the actions it may perform.
 This release supports well-formed RSS and Atom XML only; proprietary feed
 formats, authenticated feeds, automatic redirects, and
 full-article scraping are not implemented.
-
-When enabling daily cleanup in the panel, the browser timezone is suggested. You may override it to match the Home Assistant timezone or leave it blank to use the app timezone (UTC fallback).

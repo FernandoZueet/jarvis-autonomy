@@ -80,7 +80,7 @@ class JarvisCoordinator(DataUpdateCoordinator[BridgeStatus]):
                 if (not isinstance(slug, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,99}", slug)
                         or slug in fresh or type(row["mcp_enabled"]) is not bool
                         or any(not isinstance(row[key], str) or len(row[key]) > limit
-                               for key, limit in (("name", 120), ("description", 500), ("template", 8000)))
+                               for key, limit in (("name", 120), ("description", 500), ("template", 15000)))
                         or any(type(row[key]) is not int or row[key] < 0
                                for key in ("revision", "created_at", "updated_at"))
                         or (row["owner_id"] is not None and

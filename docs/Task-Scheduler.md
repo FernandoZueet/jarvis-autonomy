@@ -134,8 +134,10 @@ protection, API validation, audit, manual runs and automatic test executions.
 
 State-change schedules and Assist satellite destinations are disabled at startup and retained for editing; their history is preserved. Select a supported time schedule and conversation agent before enabling them again.
 
-AI dispatch is also constrained by the `daily_ai_limit` app option (100 by
+AI dispatch is also constrained by the `daily_ai_limit` app option (20 by
 default, 0 disables dispatch). A persistent rolling 24-hour reservation counts
 each authorized dispatch attempt, even if a later result is lost. Record-only
 tasks and render previews are unaffected. This is an aggregate budget, not
 a provider-specific billing limit.
+
+Completed one-time tasks created with a retention period are automatically deleted with their history after the configured number of days (default: 1). Recurring tasks, failed tasks and legacy tasks without a saved retention period are preserved.

@@ -46,6 +46,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
   const [at, setAt] = useState(schedule?.kind === "once" ? localDate(new Date(schedule.at)) : localDate(new Date(Date.now() + 300_000)));
   const [expression, setExpression] = useState(schedule?.kind === "cron" ? schedule.expression : "0 9 * * *");
   const [timezone, setTimezone] = useState(schedule?.kind === "cron" ? schedule.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const [retention, setRetention] = useState(String(initial?.retention_days ?? 1));
   const [misfire, setMisfire] = useState<TaskInput["misfire"]>(initial?.misfire ?? "skip");
   const [formError, setFormError] = useState("");
 
@@ -69,6 +70,8 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     } else {
       next = { kind, expression: expression.trim(), timezone: timezone.trim() };
     }
+    const retentionDays = Number(retention);
+    if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 3650) { setFormError("Retention must be between 1 and 3650 days."); return; }
     if (legacyStatus !== "ready") return;
     if (target === "__retired_ai_task__") { setFormError("Choose a new conversation agent for this retired destination."); return; }
     if (Array.from(prompt).length > 8000) { setFormError("Prompt template must not exceed 8000 characters."); return; }
@@ -76,7 +79,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     const jinja = ["{{", "{%", "{#"].some(marker => prompt.includes(marker));
     if (!jinja && prompt.trim().length > 3000) { setFormError("Plain text must not exceed 3000 characters."); return; }
     const source: Partial<TaskInput> = prompt.trim() ? {prompt: prompt.trim()} : {};
-    onSave({ name: name.trim(), schedule: next, misfire, ...source,
+    onSave({ name: name.trim(), schedule: next, misfire, retention_days: retentionDays, ...source,
       ...(target ? {target} : {}) });
   }
 
@@ -109,6 +112,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
           <label className="field">Timezone<input required maxLength={100} value={timezone} onChange={e => setTimezone(e.target.value)} placeholder="America/Sao_Paulo" />
             <small>IANA timezone, e.g. America/Sao_Paulo.</small></label>
         </div>}
+        <label className="field">Retention after completion (days)<input type="number" min={1} max={3650} step={1} required value={retention} onChange={e => setRetention(e.target.value)} /><small>Completed one-time tasks and their history are removed after this period. Recurring tasks are kept.</small></label>
         <label className="field">Missed executions<select value={misfire} onChange={e => setMisfire(e.target.value as TaskInput["misfire"])}>
           <option value="skip">Skip when late (recommended)</option><option value="run_once">Run once if less than 24 hours late</option>
         </select></label>

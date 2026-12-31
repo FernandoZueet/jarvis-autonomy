@@ -26,7 +26,7 @@ def main() -> None:
         raise SystemExit("Invalid MCP prompt setting.")
     if "mcp_allow_prompts" in options:
         env["JARVIS_MCP_ALLOW_PROMPTS"] = "true" if allow_prompts else "false"
-    limit = options.get("daily_ai_limit", 100)
+    limit = options.get("daily_ai_limit", 20)
     if type(limit) is not int or not 0 <= limit <= 1000:
         raise SystemExit("Invalid daily AI dispatch limit.")
     if "daily_ai_limit" in options:

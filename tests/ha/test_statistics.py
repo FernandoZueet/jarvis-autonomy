@@ -95,7 +95,7 @@ class StatisticsTests(IsolatedAsyncioTestCase):
 
     async def test_prompt_snapshot_availability_and_deletion(self):
         prompt = {"slug": "morning", "name": "Morning", "description": "Briefing",
-                  "template": "{{ now() }}", "mcp_enabled": False, "revision": 1,
+                  "template": "x" * 9474, "mcp_enabled": False, "revision": 1,
                   "owner_id": None, "created_at": 1, "updated_at": 1}
         bridge = MagicMock()
         bridge.async_request = AsyncMock(return_value={"revision": "a"*64, "prompts": [prompt]})

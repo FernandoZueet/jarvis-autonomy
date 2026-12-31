@@ -1,26 +1,26 @@
-.help-page{--help-surface:#142128;--help-accent-bg:#1b3937}
+.help-page{--help-surface:#142128;--help-accent-bg:#25364b}
 .help-layout{display:grid;grid-template-columns:minmax(160px,203px) minmax(0,1fr);gap:20px;align-items:start}
 .help-nav{display:grid;gap:6px;position:sticky;top:16px}
 .help-nav button{text-align:left;white-space:normal;background:transparent;padding:12px;border-color:var(--line);line-height:1.35}
 .help-nav button strong,.help-nav button small{display:block}
 .help-nav button small{margin-top:4px}
-.help-nav button[aria-pressed=true]{background:var(--help-accent-bg);border-color:#43796f;color:var(--accent)}
+.help-nav button[aria-pressed=true]{background:var(--help-accent-bg);border-color:#526b91;color:var(--accent)}
 .help-content,.help-section{min-width:0}
 .help-section h2{font-size:20px;font-weight:690;margin-bottom:10px}
 .help-section h3{font-size:15px;margin-bottom:5px}
 .help-section p,.help-section li,.help-section .help-tool{font-size:14px;line-height:1.6}
 .help-section>p+*{margin-top:14px}
-.help-section code{font-size:.92em;overflow-wrap:anywhere;color:#a5e8d4;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.help-section code{font-size:.92em;overflow-wrap:anywhere;color:#b7cdf0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
 .help-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:9px;margin:18px 0}
-.help-flow>div{border:1px solid #44675f;border-radius:9px;padding:13px 11px;background:var(--help-accent-bg);min-width:0}
+.help-flow>div{border:1px solid #405875;border-radius:9px;padding:13px 11px;background:var(--help-accent-bg);min-width:0}
 .help-flow strong,.help-flow small,.help-flow-label{display:block}
 .help-flow strong{font-size:14px;margin:3px 0 5px;line-height:1.35}
 .help-flow-label{font-size:11px;color:var(--accent)}
 .help-arrow{align-self:center;color:var(--accent);font-size:21px;font-weight:700}
 .help-steps{margin:18px 0;padding:0;list-style:none;counter-reset:help-step;display:grid;gap:18px}
 .help-steps>li{counter-increment:help-step;display:grid;grid-template-columns:29px minmax(0,1fr);gap:11px;position:relative}
-.help-steps>li:before{content:counter(help-step);display:grid;place-items:center;color:var(--accent);font-size:13px;font-weight:700;border-radius:50%;height:29px;background:var(--help-accent-bg);border:1px solid #47766e}
-.help-steps>li:not(:last-child):after{content:"";position:absolute;left:14px;top:35px;bottom:-12px;border-left:1px solid #44675f}
+.help-steps>li:before{content:counter(help-step);display:grid;place-items:center;color:var(--accent);font-size:13px;font-weight:700;border-radius:50%;height:29px;background:var(--help-accent-bg);border:1px solid #526b91}
+.help-steps>li:not(:last-child):after{content:"";position:absolute;left:14px;top:35px;bottom:-12px;border-left:1px solid #405875}
 .help-snippet{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--help-surface);margin:12px 0}
 .help-snippet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
 .help-snippet-head button{font-size:12px;padding:4px 8px}
@@ -34,7 +34,7 @@
 .help-gates strong,.help-gates small,.help-card-grid small{display:block}
 .help-gates small{margin-top:6px;font-size:13px;line-height:1.5}
 .help-card-grid p,.help-destinations p{margin:6px 0}
-.help-tag{display:inline-block;margin-bottom:9px;background:var(--help-accent-bg);border:1px solid #47766e;color:var(--accent);border-radius:5px;padding:2px 7px;font-size:11px}
+.help-tag{display:inline-block;margin-bottom:9px;background:var(--help-accent-bg);border:1px solid #526b91;color:var(--accent);border-radius:5px;padding:2px 7px;font-size:11px}
 .help-tools{display:grid;gap:0;margin:14px 0;border-top:1px solid var(--line)}
 .help-tool{display:grid;grid-template-columns:minmax(140px,0.75fr) minmax(0,1.25fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .help-tool>code{font-weight:600}

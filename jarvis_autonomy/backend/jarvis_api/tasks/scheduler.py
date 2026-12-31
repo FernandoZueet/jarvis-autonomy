@@ -77,6 +77,7 @@ class TaskScheduler:
         while True:
             self._wake.clear()
             try:
+                await asyncio.to_thread(self.store.cleanup_completed, self.now())
                 if await self.run_one() is not None:
                     await asyncio.sleep(0)
                     continue

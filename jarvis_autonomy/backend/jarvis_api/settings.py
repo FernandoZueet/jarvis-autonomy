@@ -14,7 +14,7 @@ class Settings:
     mcp_token: str | None = field(default=None, repr=False)
     automatic_credentials: bool = False
     mcp_allow_prompts: bool = True
-    daily_ai_limit: int = 100
+    daily_ai_limit: int = 20
     static_dir: Path = Path(__file__).resolve().parents[1] / "static"
 
     def __post_init__(self) -> None:
@@ -43,7 +43,7 @@ class Settings:
             task_token=os.environ.get("JARVIS_TASK_TOKEN") or None,
             mcp_token=os.environ.get("JARVIS_MCP_TOKEN") or None,
             mcp_allow_prompts=os.environ.get("JARVIS_MCP_ALLOW_PROMPTS", "true").lower() == "true",
-            daily_ai_limit=int(os.environ.get("JARVIS_DAILY_AI_LIMIT", "100")),
+            daily_ai_limit=int(os.environ.get("JARVIS_DAILY_AI_LIMIT", "20")),
             data_dir=Path(os.environ.get("JARVIS_DATA_DIR", "/data/jarvis")),
             static_dir=Path(os.environ.get("JARVIS_STATIC_DIR", str(cls().static_dir))),
         )

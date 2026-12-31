@@ -4,7 +4,7 @@ A lightweight, modular autonomy layer for Home Assistant. It extends existing
 Home Assistant conversation agents rather than implementing a separate LLM
 runtime.
 
-**Status: Integrated autonomy development — 0.13.0.** This is not a production release or a validated HACS listing.
+**Status: Integrated autonomy development — 0.14.0.** This is not a production release or a validated HACS listing.
 
 ## Scope
 
@@ -72,3 +72,5 @@ security, backup and HACS validation gates.
 
 See [Development](docs/Development.md) and [Home Assistant Integration](docs/Home-Assistant-Integration.md). The panel reports real backend health and execution history. Features listed as
 planned are not available yet.
+
+Version 0.14.0 adds completed one-time task retention, prompt export and refreshed defaults and interface.

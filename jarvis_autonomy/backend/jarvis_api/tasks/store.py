@@ -288,6 +288,25 @@ class TaskStore:
             task_id = conn.execute(select(self.runs.c.task_id).where(self.runs.c.id == run_id)).scalar_one()
             self._prune(conn, task_id)
 
+    def cleanup_completed(self, now: int) -> int:
+        """Delete completed one-off tasks after their explicitly saved retention period."""
+        with self._write() as conn:
+            rows = conn.execute(text("""
+                SELECT t.id FROM tasks t
+                WHERE t.enabled=0 AND t.next_run IS NULL
+                  AND json_extract(t.definition, '$.schedule.kind')='once'
+                  AND json_type(t.definition, '$.retention_days')='integer'
+                  AND NOT EXISTS (SELECT 1 FROM task_runs r WHERE r.task_id=t.id AND r.status='running')
+                  AND EXISTS (SELECT 1 FROM task_runs r WHERE r.id=(
+                    SELECT r2.id FROM task_runs r2 WHERE r2.task_id=t.id
+                    ORDER BY r2.started_at DESC, r2.id DESC LIMIT 1)
+                    AND r.status='succeeded' AND r.finished_at IS NOT NULL
+                    AND r.finished_at + json_extract(t.definition, '$.retention_days') * 86400 <= :now)
+            """), {"now": now}).scalars().all()
+            if rows:
+                conn.execute(delete(self.tasks).where(self.tasks.c.id.in_(rows)))
+            return len(rows)
+
     def recover(self, now: int) -> int:
         """Call at startup with exclusive ownership of the scheduler process."""
         with self._write() as conn:

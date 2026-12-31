@@ -16,6 +16,7 @@ TEST_HANDLER = "system.record"
 
 class TaskInput(TargetFields):
     name: str = Field(min_length=1, max_length=120)
+    retention_days: int = Field(default=1, ge=1, le=3650, strict=True)
     schedule: Schedule
     misfire: Literal["skip", "run_once"] = "skip"
     prompt: str | None = Field(default=None, min_length=1, max_length=8000)
@@ -40,7 +41,7 @@ class TaskInput(TargetFields):
             payload["target"] = self.target
         if self.message:
             payload["message"] = self.message.strip()
-        return TaskDefinition(name=self.name, schedule=self.schedule, misfire=self.misfire,
+        return TaskDefinition(name=self.name, schedule=self.schedule, misfire=self.misfire, retention_days=self.retention_days,
                               handler=PROMPT_HANDLER if active else TEST_HANDLER,
                               payload=payload,
                               timeout_seconds=60 if active else 30)

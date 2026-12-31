@@ -110,7 +110,7 @@ def test_news_api_and_store(tmp_path):
     app = create_app(Settings(data_dir=tmp_path, task_token="t"*43))
     with TestClient(app, client=("172.30.32.2",1234)) as client:
         path = "/api/v1/news/feeds"
-        body = {"name":"Example","url":URL,"enabled":False,"retention_days":1}
+        body = {"name":"Example","url":URL,"enabled":False,"retention_days":1,"mcp_enabled":False}
         assert client.post(path,json=body).status_code == 401
         assert client.post(path,headers=PANEL,json={**body,"url":"http://127.0.0.1"}).status_code == 422
         result = client.post(path,headers=PANEL,json=body)
@@ -258,7 +258,7 @@ def test_mcp_mark_read_scoped_and_independent_permission(tmp_path):
            "MCP-Protocol-Version": "2025-11-25"}
     with TestClient(app, base_url="http://local-jarvis-autonomy:8099", client=("172.30.32.2",1234)) as client:
         feed = client.post("/api/v1/news/feeds", headers=PANEL,
-                           json={"name":"Example","url":URL,"enabled":False}).json()
+                           json={"name":"Example","url":URL,"enabled":False,"mcp_enabled":False}).json()
         engine = app.state.engine
         with engine.begin() as conn:
             conn.execute(text("UPDATE news_feeds SET enabled=1,next_poll_at=NULL WHERE id=:id"), {"id":feed["id"]})
@@ -279,3 +279,9 @@ def test_mcp_mark_read_scoped_and_independent_permission(tmp_path):
         assert store.get_article(article["id"])["read"] is True
         assert client.delete("/api/v1/news/articles/"+article["id"],headers=PANEL).status_code == 204
         assert not store.list_articles()
+
+
+def test_new_feed_defaults():
+    from jarvis_api.news.models import FeedInput
+    feed = FeedInput(name="Example", url=URL)
+    assert feed.retention_days == 1 and feed.mcp_enabled is True

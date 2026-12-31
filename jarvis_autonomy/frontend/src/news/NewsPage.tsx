@@ -18,8 +18,8 @@ type Article = {
 };
 type Draft = FeedInput & { id?: string };
 const emptyDraft = (): Draft => ({
-  name: "", url: "", interval_minutes: 30, retention_days: 30,
-  enabled: true, mcp_enabled: false, daily_cleanup: false, daily_cleanup_timezone: null,
+  name: "", url: "", interval_minutes: 30, retention_days: 1,
+  enabled: true, mcp_enabled: true, daily_cleanup: false, daily_cleanup_timezone: null,
 });
 const feedPath = (id: string) => "news/feeds/" + encodeURIComponent(id);
 const articlePath = (id: string) => "news/articles/" + encodeURIComponent(id);
@@ -150,8 +150,6 @@ export function NewsPage() {
             <label className="field">Refresh interval (minutes)<input type="number" min={5} max={1440} required value={draft.interval_minutes} onChange={e => field("interval_minutes", Number(e.target.value))}/></label>
             <label className="field">Retention (days)<input type="number" min={1} max={90} required value={draft.retention_days} onChange={e => field("retention_days", Number(e.target.value))}/></label>
           </div>
-          <label className="prompt-check"><input type="checkbox" checked={draft.daily_cleanup} onChange={e => {const enabled = e.target.checked; setDraft(current => current ? {...current, daily_cleanup: enabled, daily_cleanup_timezone: enabled && current.daily_cleanup_timezone === null ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" : current.daily_cleanup_timezone} : null);}}/> Delete prior-day articles at midnight (keep favorites)</label>
-          {draft.daily_cleanup && <label className="field">Cleanup timezone (IANA)<input maxLength={100} placeholder="Use app timezone" value={draft.daily_cleanup_timezone ?? ""} onChange={e => field("daily_cleanup_timezone",e.target.value.trim() || null)}/><small>Leave blank to use the app timezone (UTC if unavailable), or specify your Home Assistant timezone, e.g. {Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo"}. Daily cleanup removes older collection dates, including on disabled feeds.</small></label>}
           <label className="prompt-check"><input type="checkbox" checked={draft.enabled} onChange={e => field("enabled",e.target.checked)}/> Enable scheduled polling</label>
           <label className="prompt-check"><input type="checkbox" checked={draft.mcp_enabled} onChange={e => field("mcp_enabled",e.target.checked)}/> Share articles from this feed with MCP</label>
           <div className="actions"><button type="button" onClick={() => setDraft(null)}>Cancel</button><button type="submit" className="primary">Save feed</button></div>

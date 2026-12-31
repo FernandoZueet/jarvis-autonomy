@@ -148,6 +148,7 @@ class TaskDefinition(Model):
     payload: dict[str, JsonValue] = Field(default_factory=dict)
     misfire: Literal["skip", "run_once"] = "skip"
     timeout_seconds: int = Field(default=30, ge=1, le=120, strict=True)
+    retention_days: int = Field(default=1, ge=1, le=3650, strict=True)
 
     @field_validator("name")
     @classmethod

@@ -36,6 +36,7 @@ class History(TaskId, Page):
 class Create(Model):
     target: str | None = Field(default=None, pattern=r"^conversation\.[a-z0-9_]{1,100}$")
     name: str = Field(min_length=1, max_length=120)
+    retention_days: int = Field(default=1, ge=1, le=3650, strict=True)
     schedule_kind: Literal["once", "interval", "cron"]
     at: str | None = Field(default=None, description="ISO 8601 timestamp including timezone, for once")
     interval_seconds: int | None = Field(default=None, ge=60, le=31536000, strict=True)
@@ -56,7 +57,7 @@ class Create(Model):
             schedule["seconds"] = self.interval_seconds
         elif self.schedule_kind == "cron":
             schedule.update(expression=self.cron_expression, timezone=self.timezone)
-        return TaskInput(name=self.name, schedule=schedule, misfire=self.misfire, prompt=self.prompt, target=self.target)
+        return TaskInput(name=self.name, schedule=schedule, misfire=self.misfire, prompt=self.prompt, target=self.target, retention_days=self.retention_days)
 
 
 class NewsSearch(Page):

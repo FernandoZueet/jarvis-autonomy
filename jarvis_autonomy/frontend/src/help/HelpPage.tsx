@@ -164,7 +164,7 @@ function TasksGuide() {
         <div><strong>Interval</strong><p>Repeat every fixed number of seconds (minimum 60).</p></div>
         <div><strong>Cron</strong><p>Five numeric fields and an IANA time zone.</p><code>0 8 * * *</code><small>Every day at 8 AM.</small></div>
       </div>
-      <p>Enter plain text or Jinja directly in the Tasks editor, with entity autocomplete. Use state_attr() to read a saved prompt sensor property (see Prompts). Existing saved-prompt tasks remain readable and are copied to direct text when edited. Without either, the task records a test run without invoking AI. Tasks created in the panel are disabled until enabled separately; MCP-created tasks are enabled immediately.</p>
+      <p>Completed one-time tasks are deleted after their retention period (one day by default); recurring, failed and legacy tasks without a retention setting are retained.</p><p>Enter plain text or Jinja directly in the Tasks editor, with entity autocomplete. Use state_attr() to read a saved prompt sensor property (see Prompts). Existing saved-prompt tasks remain readable and are copied to direct text when edited. Without either, the task records a test run without invoking AI. Tasks created in the panel are disabled until enabled separately; MCP-created tasks are enabled immediately.</p>
     </Section>
     <Section title="Choose what happens at execution">
       <div className="help-destinations">
@@ -202,7 +202,7 @@ function NewsGuide() {
   return <>
     <Section title="News: collect and search feeds">
       <Steps>
-        <Step title="Add a direct RSS or Atom URL"><p>Choose a name, polling interval (5–1,440 minutes) and retention (1–90 days). Optionally enable daily cleanup at midnight; set an IANA timezone or use the app timezone. Favorites and articles collected on the current local day are kept. Poll now queues a refresh.</p></Step>
+        <Step title="Add a direct RSS or Atom URL"><p>Choose a name, polling interval (5–1,440 minutes) and retention (1–90 days). New feeds default to one day retention and sharing with MCP; existing settings are preserved. Poll now queues a refresh.</p></Step>
         <Step title="Browse saved articles"><p>Search titles and summaries, mark as read, favorite, delete an individual article and filter by feed. Deleted articles are ignored on subsequent feed polls while their deduplication record is retained. Disabling stops new polls; deleting removes its stored articles. OPML import and export supports moving subscriptions; imported feeds start disabled and private.</p></Step>
         <Step title="Share selected feeds with MCP"><p>Enable Share articles from this feed with MCP; separately enable the News module and the tools you want.</p></Step>
       </Steps>

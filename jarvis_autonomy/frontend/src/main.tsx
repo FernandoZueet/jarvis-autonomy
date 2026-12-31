@@ -59,6 +59,13 @@ function Overview({active}: {active: boolean}) {
 function App() {
   const [tab, setTab] = useState<"overview" | "tasks" | "mcp" | "prompts" | "memory" | "news" | "settings" | "help">("tasks");
   useEffect(() => {
+    const controller = new AbortController();
+    api<{configured: boolean; conversation_agent: string | null}>("settings", {signal: controller.signal})
+      .then(data => { if (!controller.signal.aborted && !data.conversation_agent) setTab("settings"); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
     const openSettings = () => setTab("settings");
     window.addEventListener("jarvis-open-settings", openSettings);
     return () => window.removeEventListener("jarvis-open-settings", openSettings);

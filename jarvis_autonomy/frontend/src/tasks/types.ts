@@ -8,6 +8,7 @@ export type TaskInput = {
   name: string;
   schedule: Schedule;
   misfire: "skip" | "run_once";
+  retention_days?: number;
   prompt?: string;
   prompt_slug?: string;
   variables?: Record<string, unknown>;
