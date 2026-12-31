@@ -6,7 +6,6 @@ from typing import Literal
 from pydantic import Field
 
 from ..panel import PanelActor
-from ..prompts.models import MAX_TEMPLATE, Slug, Variables
 from .dispatch import PROMPT_HANDLER, PROMPT_MAX_LENGTH, TargetFields
 from .models import Model, Run, Schedule, Task, TaskDefinition, StateTrigger, retired_ai_task, RETIRED_AI_TASK_ERROR
 from .scheduler import TaskScheduler
@@ -15,13 +14,12 @@ from .store import TaskConflict, TaskStore
 TEST_HANDLER = "system.record"
 
 
-class TaskInput(TargetFields, Variables):
+class TaskInput(TargetFields):
     name: str = Field(min_length=1, max_length=120)
     schedule: Schedule
     misfire: Literal["skip", "run_once"] = "skip"
-    prompt: str | None = Field(default=None, min_length=1, max_length=MAX_TEMPLATE)
+    prompt: str | None = Field(default=None, min_length=1, max_length=8000)
 
-    prompt_slug: Slug | None = None
 
     def definition(self, actor: PanelActor) -> TaskDefinition:
         if isinstance(self.schedule, StateTrigger):
@@ -31,21 +29,13 @@ class TaskInput(TargetFields, Variables):
         prompt = self.prompt.strip() if self.prompt else None
         if self.prompt and not prompt:
             raise TaskConflict("Prompt cannot be blank")
-        if prompt and self.prompt_slug:
-            raise TaskConflict("Choose either text or a saved prompt")
         jinja = bool(prompt and any(marker in prompt for marker in ("{{", "{%", "{#")))
         if prompt and not jinja and len(prompt) > PROMPT_MAX_LENGTH:
             raise TaskConflict("Plain text exceeds 3000 characters")
-        if self.variables and not (self.prompt_slug or jinja):
-            raise TaskConflict("Variables require a Jinja template")
-        active = bool(prompt or self.prompt_slug)
+        active = bool(prompt)
         if not active and (self.target or self.message):
             raise TaskConflict("A destination requires a prompt")
         payload = {"prompt": prompt} if prompt else {}
-        if self.prompt_slug:
-            payload.update(prompt_slug=self.prompt_slug, variables=self.variables)
-        elif jinja and self.variables:
-            payload["variables"] = self.variables
         if self.target:
             payload["target"] = self.target
         if self.message:

@@ -367,7 +367,7 @@ class PromptWorker:
         elif (type(deadline) is not int or not 1 < deadline - time.time() <= 60):
             result["error"] = "timeout"
         elif (mode not in ("task", "prompt") or not isinstance(text, str)
-                or len(text) > 8000 or (guidance is not None and
+                or len(text) > 15000 or (guidance is not None and
                     (not isinstance(guidance, str) or len(guidance) > 2000))
                 or not (text.strip() or (guidance or "").strip())):
             result["error"] = "failed"
@@ -394,7 +394,7 @@ class PromptWorker:
                     result["error"] = "unavailable"
                 elif deadline <= time.time():
                     result["error"] = "timeout"
-                elif isinstance(output, str) and 0 < len(output.strip()) and len(output) <= 8000:
+                elif isinstance(output, str) and 0 < len(output.strip()) and len(output) <= 15000:
                     result = {"ok": True, "output": output}
                 else:
                     result["error"] = "invalid_output"

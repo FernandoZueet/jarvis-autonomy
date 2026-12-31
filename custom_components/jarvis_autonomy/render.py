@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from homeassistant.helpers.template import Template
 
-MAX_TEMPLATE = 8000
+MAX_TEMPLATE = 15000
 MAX_RENDERED = 3000
 
 

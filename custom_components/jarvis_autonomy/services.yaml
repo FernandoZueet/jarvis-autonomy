@@ -15,12 +15,6 @@ create_task:
           options:
             - skip
             - run_once
-    prompt_slug:
-      selector:
-        text: {}
-    variables:
-      selector:
-        object: {}
     prompt:
       selector:
         text:
@@ -50,12 +44,6 @@ update_task:
           options:
             - skip
             - run_once
-    prompt_slug:
-      selector:
-        text: {}
-    variables:
-      selector:
-        object: {}
     prompt:
       selector:
         text:

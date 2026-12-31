@@ -1,4 +1,4 @@
-"""Shared persistent deny-by-default exposure policy."""
+"""Shared persistent MCP exposure policy."""
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from uuid import uuid4
@@ -6,6 +6,15 @@ from uuid import uuid4
 class ExposurePolicy:
     def __init__(self, engine: Engine):
         self.engine = engine
+
+    def initialize_defaults(self, keys: set[str]) -> None:
+        """Enable all tools for an unconfigured policy, preserving saved choices."""
+        with self.engine.begin() as conn:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            if conn.execute(text("SELECT 1 FROM mcp_policy LIMIT 1")).first():
+                return
+            conn.execute(text("INSERT INTO mcp_policy(key, enabled) VALUES(:key, 1)"),
+                         [{"key": key} for key in sorted(keys)])
 
     def enabled(self) -> set[str]:
         with self.engine.connect() as conn:

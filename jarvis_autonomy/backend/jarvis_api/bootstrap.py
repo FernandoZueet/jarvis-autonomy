@@ -21,7 +21,7 @@ def main() -> None:
             env[variable] = token
         else:
             env.pop(variable, None)
-    allow_prompts = options.get("mcp_allow_prompts", False)
+    allow_prompts = options.get("mcp_allow_prompts", True)
     if not isinstance(allow_prompts, bool):
         raise SystemExit("Invalid MCP prompt setting.")
     if "mcp_allow_prompts" in options:

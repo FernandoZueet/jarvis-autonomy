@@ -70,28 +70,20 @@ quota and is not exposed to MCP. See [Settings](Settings.md).
 
 ## Scheduled tasks
 
-The Tasks panel has one prompt field: enter plain text or Jinja. The raw text is
-stored and templates are rendered at execution. When editing a legacy saved
-prompt task, the panel loads its current template and saves an independent text
-copy. Existing references are unchanged until edited. Native actions and MCP
-retain saved-slug references; MCP-authored arbitrary Jinja remains prohibited. To replace an MCP-owned saved-template task with inline Jinja, create a new panel-owned task and disable the old one.
+The Tasks panel and native and MCP task creation accept direct prompt text. Plain text and Jinja entered through the panel or native action are rendered at execution; MCP task text cannot contain Jinja. New tasks do not accept `prompt_slug` or runtime variables. Existing saved-prompt tasks keep their references until edited; the editor loads the current template as an independent text copy.
 
 ```yaml
 action: jarvis_autonomy.create_task
 data:
   name: Morning briefing
-  prompt_slug: morning_briefing
+  prompt: Summarize today's weather.
   schedule:
     kind: cron
     expression: "0 8 * * *"
     timezone: America/Sao_Paulo
 ```
 
-The task uses the latest saved revision at the time of execution. The worker
-renders it and passes the resulting text to the configured conversation agent
-using the same destination and safety policies as free text. A task cannot have
-both `prompt` and `prompt_slug`. Invalid templates, missing variables and
-unavailable renderers fail the occurrence without invoking the agent.
+Invalid templates or unavailable renderers fail the occurrence without invoking the agent.
 
 ## Home Assistant entities
 
@@ -111,7 +103,7 @@ Use these expressions directly in either the Tasks or Prompts editor to read
 a specific saved prompt property. The `template` attribute is raw text:
 if it contains Jinja syntax, that syntax is not evaluated a second time.
 To render the saved Jinja template itself, call the native
-`jarvis_autonomy.render_prompt` action or use an authorized saved-slug task.
+`jarvis_autonomy.render_prompt` action.
 Sensor-based references are not tracked as dependencies; deleting the prompt
 or renaming its entity can break the expression.
 
@@ -156,17 +148,12 @@ Prompts module and individually select the desired tools:
   separate `mcp_allow_prompts` execution capability, the HA rendering option,
   and the enabled MCP tool. Does not send the text to the AI itself.
 
-The Tasks MCP tools accept `prompt_slug` and optional `variables_json` as
-alternatives to text prompts. Creating, enabling or running a slug-based task
-requires `mcp_allow_prompts` and a shared prompt. Removing the individual
-prompt's sharing permission blocks future MCP-owned executions, independently
-of task enabled state. Tool/module switches control new calls rather than
-canceling existing tasks. MCP cannot create, edit or delete executable Jinja.
+The `prompts_create` tool creates a saved prompt. Enable the Prompts module and this individual tool before use. MCP task creation accepts direct text only. Existing saved-prompt tasks remain supported until edited.
 
 ## Advanced API compatibility
 
-Native and MCP callers can still supply optional runtime data through the
-existing `variables` or `variables_json` API fields. These are not required
+Native and MCP prompt-rendering callers can supply optional runtime data through the
+`variables` or `variables_json` fields. Task creation and editing do not accept these fields. These are not required
 when creating or rendering templates in the panel. Saved default variables
 from older releases are ignored. Runtime data is not interpreted as Jinja
 source and is limited to 32 top-level keys and 4 KiB.
@@ -180,7 +167,7 @@ HA templates may read household state. Never put passwords, tokens or other
 secrets in a shared prompt. Review agent/tool permissions and the rendered
 text before enabling autonomous tasks.
 
-A maximum of 100 prompts, 20 revisions per prompt, 8,000 source characters,
+A maximum of 100 prompts, 20 revisions per prompt, 15,000 source characters,
 3,000 rendered characters and 4 KiB JSON variables (32 top-level entries)
 are allowed. One preview/render request may be pending at any time. HA
 preflights templates with its expensive-template check; this is a safety

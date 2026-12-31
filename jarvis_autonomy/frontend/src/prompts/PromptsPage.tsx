@@ -52,7 +52,7 @@ export function PromptsPage() {
     event.preventDefault();
     if (!draft) return;
     if (!draft.template.trim()) { setError("Enter a prompt template."); return; }
-    if (Array.from(draft.template).length > 8000) { setError("Prompt template must not exceed 8000 characters."); return; }
+    if (Array.from(draft.template).length > 15000) { setError("Prompt template must not exceed 15000 characters."); return; }
     const {slug, revision, ...body} = draft;
     void action(async () => {
       const result = await api<Prompt>(revision ? url(slug) : "prompts", {

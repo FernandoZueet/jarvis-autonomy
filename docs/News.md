@@ -51,8 +51,7 @@ feed with MCP** explicitly, then enable the News MCP module and individual tools
 `news_list_feeds`, `news_search`, and `news_get_article`. The optional
 `news_mark_read` action marks a shared article as read by `article_id`; it is
 independently disabled by default and does not expose delete/favorite actions. Feed URLs are
-omitted from MCP feed metadata. MCP cannot register feed URLs, delete saved articles or modify feed
-settings. Article summaries are those provided by the feed, reduced to plain
+omitted from MCP feed metadata. The `news_create_feed` tool registers a public RSS or Atom URL when enabled. MCP cannot delete saved articles or modify existing feed settings. Article summaries are those provided by the feed, reduced to plain
 text; the app does not scrape article websites.
 
 ## Safety and resource limits

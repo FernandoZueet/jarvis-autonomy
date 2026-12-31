@@ -12,7 +12,7 @@ automatically insert text into the AI context, call an LLM or execute templates.
 - Explicit MCP sharing flag; panel- and native-action-created memories are private by default. Memories created from an enabled MCP tool are automatically shared.
 - Revision number, creation and update timestamps, owner and provenance.
 
-The panel allows creation, search, editing, sharing or unsharing, and deletion.
+The panel allows creation, search, editing, sharing or unsharing, and deletion. The content editor offers Improve content with AI using the configured AI Task entity; review the suggestion before applying and saving it. Use Export memories to download a JSON archive and Import memories to restore it. Imports skip duplicates and expired records, create private copies, and never overwrite existing memories.
 Search uses SQLite FTS5 across title, content, category and tags, with literal
 word matching combined using AND. Category and tag filters are case-normalized
 exact matches. All pagination, filtering and visibility checks occur on the
@@ -44,7 +44,7 @@ time a memory is created; expiration is not an instruction to the agent.
 
 ## MCP
 
-The Memory module and each tool are disabled by default. Configure exposure
+The Memory module and tools start enabled when no MCP policy has been saved. Configure exposure
 in the MCP tools panel:
 
 - `memory_search`: find shared, non-expired memories by query/category/tag.

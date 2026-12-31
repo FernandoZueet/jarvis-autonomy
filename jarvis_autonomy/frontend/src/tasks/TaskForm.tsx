@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { PromptTemplateField } from "../editor/PromptTemplateField";
 import { hasRetiredAiTarget, type Schedule, type Task, type TaskInput, type TargetInventory } from "./types";
 import { api } from "../api";
+import { useDefaults } from "../settings/useDefaults";
 import type { Prompt } from "../prompts/types";
 
 function localDate(value: Date): string {
@@ -13,6 +14,7 @@ function localDate(value: Date): string {
 export function TaskForm({ task, busy, onSave, onCancel }: {
   task?: Task; busy: boolean; onSave: (input: TaskInput) => void; onCancel: () => void;
 }) {
+  const defaults = useDefaults();
   const initial = task?.definition;
   const schedule = initial?.schedule;
   const [inventory, setInventory] = useState<TargetInventory>({default_agent: null, targets: []});
@@ -50,6 +52,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
+    if (!defaults?.conversation_agent) { setFormError("Choose a default conversation agent in Settings before saving."); return; }
     if (!name.trim()) { setFormError("Enter a task name."); return; }
     let next: Schedule;
     if (kind === "once") {
@@ -72,8 +75,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     if (target && !prompt.trim()) { setFormError("A destination requires a prompt."); return; }
     const jinja = ["{{", "{%", "{#"].some(marker => prompt.includes(marker));
     if (!jinja && prompt.trim().length > 3000) { setFormError("Plain text must not exceed 3000 characters."); return; }
-    const source: Partial<TaskInput> = prompt.trim() ? {prompt: prompt.trim(),
-      ...(jinja && initial?.payload.variables ? {variables: initial.payload.variables} : {})} : {};
+    const source: Partial<TaskInput> = prompt.trim() ? {prompt: prompt.trim()} : {};
     onSave({ name: name.trim(), schedule: next, misfire, ...source,
       ...(target ? {target} : {}) });
   }
@@ -82,6 +84,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
     <div className="section-head"><div><h2 id="form-title">{task ? "Edit task" : "New task"}</h2><p className="muted">Schedule a prompt for an approved AI destination.</p></div></div>
     <form onSubmit={submit}>
       <fieldset disabled={busy}>
+        {!defaults?.conversation_agent && <div className="error-banner" role="status">Select a default conversation agent before saving. <button type="button" onClick={() => window.dispatchEvent(new Event("jarvis-open-settings"))}>Choose agent</button></div>}
         <label className="field">Name<input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Morning check" /></label>
         <label className="field">Destination<select value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">Default conversation agent{inventory.default_agent ? " · " + inventory.default_agent : ""}</option>
@@ -90,7 +93,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
           <optgroup label="Process with conversation agent">{inventory.targets.filter(id => id.startsWith("conversation.")).map(id => <option key={id} value={id}>{id}</option>)}</optgroup>
         </select><small>{inventoryError || !inventory.targets.length ? "Choose destinations in Jarvis Settings." : "Choose a conversation agent."}</small></label>
         {(retiredAiTarget || retiredSatellite || schedule?.kind === "state") && <p className="muted">This task uses a retired destination or schedule. Choose a supported destination and schedule before enabling it.</p>}
-        <PromptTemplateField task label="AI prompt" value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." />
+        <PromptTemplateField task maxLength={8000} label="AI prompt" value={prompt} disabled={busy || legacyStatus !== "ready"} onChange={setPrompt} placeholder="e.g. Check the weather and tell me if I need an umbrella." />
         {legacyStatus === "loading" && <p className="muted" role="status">Loading the previous saved prompt…</p>}
         {legacyStatus === "error" && <p className="error" role="alert">Unable to load the previous saved prompt. Cancel and try again.</p>}
         {legacySlug && legacyStatus === "ready" && <p className="muted">Saving copies the current template into this task. Future edits to the saved prompt will not affect this copy.</p>}
@@ -111,7 +114,7 @@ export function TaskForm({ task, busy, onSave, onCancel }: {
         </select></label>
         {formError && <p className="error" role="alert">{formError}</p>}
         {!task && <p className="muted">New tasks are disabled until you enable them.</p>}
-        <div className="actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={legacyStatus !== "ready"}>{busy ? "Saving…" : "Save task"}</button></div>
+        <div className="actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={legacyStatus !== "ready" || !defaults?.conversation_agent}>{busy ? "Saving…" : "Save task"}</button></div>
       </fieldset>
     </form>
   </section>;

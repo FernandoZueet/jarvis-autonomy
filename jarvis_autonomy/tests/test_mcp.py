@@ -32,13 +32,14 @@ def call(client, name, arguments):
 
 
 def test_policy_and_mcp_ownership(tmp_path):
-    settings = Settings(data_dir=tmp_path, mcp_token=TOKEN)
+    settings = Settings(data_dir=tmp_path, mcp_token=TOKEN, mcp_allow_prompts=False)
     with TestClient(create_app(settings), base_url=URL, client=("172.30.32.2", 1234)) as client:
         result = rpc(client, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                                             "clientInfo": {"name": "test", "version": "1"}})
         assert "tools" in result["capabilities"]
-        assert rpc(client, "tools/list")["tools"] == []
-        assert call(client, "tasks_list", {}).get("isError")
+        assert {tool["name"] for tool in rpc(client, "tools/list")["tools"]} >= {"tasks_list", "prompts_create", "news_create_feed"}
+        for module in ("prompts", "memory", "news"):
+            policy(client, "module:" + module, False)
         policy(client, "module:tasks")
         module = next(m for m in client.get("/api/v1/mcp/policy", headers=PANEL).json()["modules"] if m["id"] == "tasks")
         assert module["enabled"] and all(t["enabled"] and t["exposed"] for t in module["tools"])
@@ -165,12 +166,8 @@ def test_saved_prompt_exposure_and_task_permissions(tmp_path):
         assert call(client, "prompts_render", {"slug": "private"}).get("isError")
         args = {"name": "Schedule prompt", "schedule_kind": "interval", "interval_seconds": 60}
         assert call(client, "tasks_create", {**args, "prompt_slug": "private"}).get("isError")
-        task = call(client, "tasks_create", {**args, "prompt_slug": "shared"})["structuredContent"]
-        assert task["definition"]["payload"]["prompt_slug"] == "shared"
-        edited = client.put("/api/v1/tasks/" + task["id"], headers=PANEL, json={
-            "name": "Inline edit", "schedule": {"kind": "interval", "seconds": 60}, "prompt": "{{ 1+1 }}"})
-        assert edited.status_code == 409
-        assert client.get("/api/v1/tasks/" + task["id"], headers=PANEL).json()["definition"]["payload"]["prompt_slug"] == "shared"
+        assert call(client, "tasks_create", {**args, "prompt_slug": "shared"}).get("isError")
+        assert call(client, "tasks_create", {**args, "prompt": "Summarize the weather"})["structuredContent"]["enabled"]
 
         policy(client, "module:prompts", False)
         assert call(client, "prompts_list", {}).get("isError")

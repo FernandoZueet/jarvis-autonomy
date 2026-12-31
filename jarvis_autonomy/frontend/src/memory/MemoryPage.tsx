@@ -1,3 +1,5 @@
+import { useDefaults } from "../settings/useDefaults";
+import { ImproveDialog } from "../editor/ImproveDialog";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -39,12 +41,14 @@ function asDraft(memory: Memory): Draft {
 }
 
 export function MemoryPage() {
+  const defaults = useDefaults();
   const [items, setItems] = useState<Memory[]>([]);
   const [filter, setFilter] = useState<Search>(emptySearch);
   const [search, setSearch] = useState<Search>(emptySearch);
   const [page, setPage] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [improveContent, setImproveContent] = useState<string | null>(null);
   const [editing, setEditing] = useState<Memory | null>(null);
   const [deleting, setDeleting] = useState<Memory | null>(null);
   const [loading, setLoading] = useState(true);
@@ -108,10 +112,36 @@ export function MemoryPage() {
     finally { setSaving(false); }
   }
 
+  async function exportMemories() {
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const archive = await api<unknown>("memory/export");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(archive, null, 2)], {type: "application/json"}));
+      const link = document.createElement("a");
+      link.href = url; link.download = "jarvis-memories.json"; link.click();
+      URL.revokeObjectURL(url);
+      setNotice("Memories exported.");
+    } catch (err) { setError(errorMessage(err)); }
+    finally { setSaving(false); }
+  }
+
+  async function importMemories(file: File | undefined) {
+    if (!file) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      if (file.size > 8 * 1024 * 1024) throw new Error("File exceeds 8 MiB.");
+      const archive: unknown = JSON.parse(await file.text());
+      const result = await api<{imported: number; skipped: number}>("memory/import", {method: "POST", body: JSON.stringify(archive)});
+      setNotice(`Imported ${result.imported}; skipped ${result.skipped} duplicates or expired memories. Imported memories are private.`);
+      setPage(0); setAttempt(a => a + 1);
+    } catch (err) { setError(errorMessage(err)); }
+    finally { setSaving(false); }
+  }
+
   return <>
     <div className="page-heading">
       <div><h1>Memory</h1><p className="muted">Store information for future use by you and your AI assistants.</p></div>
-      <button className="primary" onClick={() => begin()}>New memory</button>
+      <div className="actions"><button disabled={saving} onClick={() => void exportMemories()}>Export memories</button><label className="button">Import memories<input type="file" accept="application/json,.json" disabled={saving} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; void importMemories(file); }} /></label><button className="primary" onClick={() => begin()}>New memory</button></div>
     </div>
     {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError("")}>Dismiss</button></div>}
     {notice && <p className="notice" role="status">{notice}</p>}
@@ -120,6 +150,7 @@ export function MemoryPage() {
       <form onSubmit={save}>
         <fieldset disabled={saving}>
           <label className="field">Title<input required maxLength={120} value={draft.title} onChange={event => setDraft({...draft, title: event.target.value})}/></label>
+          {defaults?.ai_task_entity && <button type="button" onClick={() => setImproveContent(draft.content)}>Improve content with AI</button>}
           <label className="field">Content<textarea required rows={7} maxLength={4000} value={draft.content} onChange={event => setDraft({...draft, content: event.target.value})}/><small>Up to 4,000 characters and 4 KiB. Content is stored as plain text.</small></label>
           <div className="form-grid">
             <label className="field">Category<input maxLength={64} value={draft.category} onChange={event => setDraft({...draft, category: event.target.value})} placeholder="e.g. preferences"/></label>
@@ -166,5 +197,6 @@ export function MemoryPage() {
         <button disabled={loading || items.length < PAGE_SIZE || page * PAGE_SIZE >= 980} onClick={() => setPage(p => p + 1)}>Next</button>
       </div>}
     </section>
+    {improveContent !== null && <ImproveDialog source={improveContent} task={false} onApply={value => {setDraft(current => current ? {...current, content: value} : null); setImproveContent(null);}} onClose={() => setImproveContent(null)} />}
   </>;
 }

@@ -31,8 +31,6 @@ DEFINITION = {
     vol.Required("schedule"): dict,
     vol.Optional("misfire", default="skip"): vol.In(("skip", "run_once")),
     vol.Optional("prompt"): vol.All(cv.string, vol.Length(min=1, max=8000)),
-    vol.Optional("prompt_slug"): vol.Match(r"^[a-z][a-z0-9_]{0,99}$"),
-    vol.Optional("variables"): dict,
     vol.Optional("target"): vol.All(cv.entity_id, vol.Match(r"^conversation\.[a-z0-9_]{1,100}$")),
 }
 ID = {vol.Required("task_id"): _task_id}
@@ -40,7 +38,7 @@ SLUG = {vol.Required("slug"): vol.Match(r"^[a-z][a-z0-9_]{0,99}$")}
 PROMPT_DEFINITION = {
     vol.Required("name"): vol.All(cv.string, vol.Length(min=1, max=120)),
     vol.Optional("description", default=""): vol.All(cv.string, vol.Length(max=500)),
-    vol.Required("template"): vol.All(cv.string, vol.Length(min=1, max=8000)),
+    vol.Required("template"): vol.All(cv.string, vol.Length(min=1, max=15000)),
     vol.Optional("mcp_enabled", default=False): cv.boolean,
 }
 
@@ -74,7 +72,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             if body_fields is not None:
                 body = {key: call.data[key] for key in body_fields if key in call.data}
             elif definition:
-                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "prompt", "target", "message", "prompt_slug", "variables") if key in call.data}
+                body = {key: call.data[key] for key in ("name", "schedule", "misfire", "prompt", "target") if key in call.data}
             elif enabled:
                 body = {"enabled": call.data["enabled"]}
             path = path_template.format(**call.data)

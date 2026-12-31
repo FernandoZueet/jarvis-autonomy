@@ -8,7 +8,7 @@ container, host port, OAuth server or broad Supervisor API access is required.
 
 1. Update both components to 0.10.0 and start the app.
 2. Open Jarvis **MCP tools** and enable the desired modules and individual
-   tools. New modules and tools start disabled.
+   tools. All current modules and tools start enabled when no policy has been saved; saved choices remain unchanged.
 3. Confirm the discovered **Model Context Protocol Client** integration
    (Home Assistant 2026.12 or newer) in Settings > Devices & services.
    Expose the required tools to your conversation agent.
@@ -61,9 +61,7 @@ Task fields for MCP are flat for compatibility with HA's schema converter:
 `at` (timezone-aware ISO datetime), `interval_seconds` or
 `cron_expression`, optional `timezone` (UTC default), `misfire`,
 and optional `prompt` and `target` (an allowed conversation entity).
-Only one schedule parameter may be supplied. Version 0.8.0 also supports
-`prompt_slug` and optional `variables_json` in place of free text, plus
-separately gated `prompts_list` and `prompts_render` tools. See
+Only one schedule parameter may be supplied. The separately gated `prompts_create`, `prompts_list` and `prompts_render` tools manage saved prompts. Task creation accepts direct text only. See
 [Prompts](Prompts.md) for individual prompt sharing and rendering permissions. MCP direct task text cannot contain executable Jinja; use an explicitly shared saved template.
 
 ## Security and resources
@@ -85,6 +83,6 @@ References:
 
 ## Integrated modules in 0.9.0
 
-Enable Memory and News separately from Tasks and Prompts. Module and tool permissions remain deny-by-default. See [Memory](Memory.md) and [News](News.md). The `tasks_targets` tool lists available conversation agents. The daily AI dispatch cap applies to every real task dispatch, including Run now. Improve with AI is a separate manual editor operation.
+All current modules and tools are enabled when the policy is first initialized. You can disable modules or individual tools; existing saved policy choices are preserved. See [Memory](Memory.md) and [News](News.md). The `tasks_targets` tool lists available conversation agents. The daily AI dispatch cap applies to every real task dispatch, including Run now. Improve with AI is a separate manual editor operation.
 
 The News module also exposes `news_mark_read` to mark an article from a shared feed as read by ID. It is independently switchable and does not delete articles. MCP-created memories are shared automatically.

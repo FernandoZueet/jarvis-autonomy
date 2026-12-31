@@ -88,6 +88,35 @@ class MemoryStore:
             self.store._audit(conn, actor, "memory.create", memory_id, "memory")
             return self._get(conn, memory_id, now)
 
+    def export_archive(self):
+        now = int(time.time())
+        with self.store.engine.connect() as conn:
+            rows = conn.execute(text("SELECT * FROM memories WHERE expires_at IS NULL OR expires_at>:now ORDER BY id"), {"now": now}).mappings()
+            return {"version": 1, "memories": [self._model(row).model_dump(include=set(MemoryInput.model_fields)) for row in rows]}
+
+    def import_archive(self, archive, actor):
+        now = int(time.time())
+        imported = skipped = 0
+        with self.store._write() as conn:
+            count = conn.execute(text("SELECT COUNT(*) FROM memories")).scalar_one()
+            existing = {(row.title, row.content, row.category, row.tags, row.expires_at) for row in conn.execute(text("SELECT title,content,category,tags,expires_at FROM memories WHERE expires_at IS NULL OR expires_at>:now"), {"now": now})}
+            for item in archive.memories:
+                tags = json.dumps(item.tags, ensure_ascii=False)
+                key = (item.title, item.content, item.category, tags, item.expires_at)
+                if key in existing or (item.expires_at is not None and item.expires_at <= now):
+                    skipped += 1
+                    continue
+                if count >= MAX_MEMORIES:
+                    raise TaskConflict("Memory limit reached; import was not applied")
+                memory_id = str(uuid4())
+                params = {**item.model_dump(), "tags": tags, "id": memory_id, "actor": actor, "now": now, "mcp_enabled": False}
+                conn.execute(text("INSERT INTO memories(id,title,content,category,tags,expires_at,mcp_enabled,origin,owner_id,created_by,updated_by,created_at,updated_at) VALUES(:id,:title,:content,:category,:tags,:expires_at,:mcp_enabled,'human',:actor,:actor,:actor,:now,:now)"), params)
+                self.store._audit(conn, actor, "memory.import", memory_id, "memory")
+                existing.add(key)
+                count += 1
+                imported += 1
+        return {"imported": imported, "skipped": skipped}
+
     def update(self, memory_id, data: UpdateMemory, actor, *, mcp=False):
         now = int(time.time())
         self._not_expired(data.expires_at, now)

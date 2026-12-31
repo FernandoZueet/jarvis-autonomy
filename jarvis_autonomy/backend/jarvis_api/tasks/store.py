@@ -73,6 +73,17 @@ class TaskStore:
                                 .limit(limit).offset(offset)).mappings()
             return [Task.model_validate(dict(row)) for row in rows]
 
+    def upcoming(self, limit: int = 10):
+        """Return the next scheduled occurrences without exposing task prompts."""
+        if not 1 <= limit <= 50:
+            raise ValueError("Invalid limit")
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(self.tasks.c.id, self.tasks.c.next_run,
+                func.json_extract(self.tasks.c.definition, "$.name").label("name"))
+                .where(self.tasks.c.enabled.is_(True), self.tasks.c.next_run.is_not(None))
+                .order_by(self.tasks.c.next_run, self.tasks.c.id).limit(limit)).mappings()
+            return [dict(row) for row in rows]
+
     def enabled_event_entities(self) -> list[str]:
         """Only state entities referenced by enabled tasks need monitoring."""
         entity = func.json_extract(self.tasks.c.definition, "$.schedule.entity_id")

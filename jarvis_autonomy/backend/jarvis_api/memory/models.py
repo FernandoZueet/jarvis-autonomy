@@ -60,3 +60,8 @@ class Memory(MemoryInput):
     origin: Literal["human", "mcp"]
     created_at: int
     updated_at: int
+
+
+class MemoryArchive(Model):
+    version: Literal[1] = 1
+    memories: list[MemoryInput] = Field(max_length=MAX_MEMORIES)

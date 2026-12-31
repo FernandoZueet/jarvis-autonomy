@@ -6,7 +6,7 @@ from pydantic import Field, JsonValue, field_validator
 from ..tasks.models import Model
 
 SLUG_PATTERN = r"^[a-z][a-z0-9_]{0,99}$"
-MAX_TEMPLATE = 8000
+MAX_TEMPLATE = 15000
 MAX_RENDERED = 3000
 Slug = Annotated[str, Field(pattern=SLUG_PATTERN)]
 

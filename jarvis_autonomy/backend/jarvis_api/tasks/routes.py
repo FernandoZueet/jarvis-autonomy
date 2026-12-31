@@ -53,6 +53,12 @@ async def create_task(request: Request, actor: Actor, svc: Service) -> Task:
     return await svc.create(body, actor)
 
 
+@router.get("/upcoming")
+async def upcoming_tasks(_actor: Actor, svc: Service, limit: Annotated[int, Query(ge=1, le=50)] = 10):
+    from asyncio import to_thread
+    return await to_thread(svc.store.upcoming, limit)
+
+
 @router.get("/targets")
 async def list_targets(request: Request, _actor: Actor):
     # AI Task inventory is private to the explicit prompt-improvement bridge.

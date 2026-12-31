@@ -33,7 +33,7 @@ export function SettingsPage() {
       const {configured:_,...fields}=data;
       const {revision,conversation_agent,ai_task_entity}=fields;
       const next=await api<Settings>("settings",{method:"PATCH",body:JSON.stringify({revision,conversation_agent,ai_task_entity})});
-      setSaved(next);setData(next);setNotice("Settings saved. Home Assistant will synchronize automatically.");
+      setSaved(next);setData(next);window.dispatchEvent(new Event("jarvis-settings-saved"));setNotice("Settings saved. Home Assistant will synchronize automatically.");
     }catch(e){setError(errorMessage(e));}finally{setBusy(false);}
   }
   async function savePolicy() {

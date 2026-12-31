@@ -91,9 +91,12 @@ def test_mcp_private_shared_ownership_and_revocation(tmp_path):
         private = create(client, title="Private fact")
         shared = create(client, title="Shared fact", mcp_enabled=True)
         names = ("memory_search", "memory_get", "memory_create", "memory_update", "memory_delete")
+        policy(client, "module:memory", False)
         for name in names:
             policy(client, name)
         assert tool(client, "memory_search").get("isError")
+        for module in ("tasks", "prompts", "news"):
+            policy(client, "module:" + module, False)
         policy(client, "module:memory")
         assert {item["name"] for item in rpc(client, "tools/list")["tools"]} == set(names)
         assert [item["id"] for item in tool(client, "memory_search")["structuredContent"]["memories"]] == [shared["id"]]
@@ -123,3 +126,21 @@ def test_native_access(tmp_path):
         headers = {"Authorization": "Bearer " + TASK_TOKEN, "X-Jarvis-Instance": status}
         assert client.post(native, headers=headers, json=DATA).status_code == 201
         assert client.get(native, headers=headers).json()[0]["content"] == DATA["content"]
+
+
+def test_memory_archive_roundtrip_and_duplicates(tmp_path):
+    with client_for(tmp_path) as client:
+        original = create(client, mcp_enabled=True)
+        archive = client.get(BASE + "/export", headers=PANEL)
+        assert archive.status_code == 200
+        payload = archive.json()
+        assert payload["version"] == 1 and len(payload["memories"]) == 1
+        duplicate = client.post(BASE + "/import", headers=PANEL, json=payload)
+        assert duplicate.json() == {"imported": 0, "skipped": 1}
+        assert client.delete(BASE + "/" + original["id"], headers=PANEL).status_code == 204
+        restored = client.post(BASE + "/import", headers=PANEL, json=payload)
+        assert restored.json() == {"imported": 1, "skipped": 0}
+        item = client.get(BASE, headers=PANEL).json()[0]
+        assert item["content"] == original["content"]
+        assert item["mcp_enabled"] is False and item["origin"] == "human"
+        assert client.post(BASE + "/import", headers=PANEL, json={"version": 2, "memories": []}).status_code == 422

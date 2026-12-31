@@ -9,7 +9,7 @@ Assistant Ingress. Update both the app and the custom integration to 0.13.0.
    existing installations should reload the companion integration after updating.
 3. Open Jarvis **Settings** to choose a default conversation agent and AI Task.
    Native selects mirror those defaults.
-4. Create a task using plain text, inline Jinja, or a saved prompt slug. New
+4. Create a task using plain text or inline Jinja. New
    tasks created in the panel start disabled; MCP tasks start enabled. Only trusted administrators should author templates.
 5. Use **MCP tools** to enable the individual tools and **Settings** to
    grant MCP prompt execution when desired. Confirm the discovered MCP client

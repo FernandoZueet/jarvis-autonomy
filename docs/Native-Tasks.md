@@ -47,8 +47,7 @@ Enable the returned task ID using `jarvis_autonomy.set_task_enabled`, or
 use the React panel. The panel also supports creating, editing and running
 prompt tasks. The prompt field accepts plain text or Jinja (evaluated by HA at execution), with a 3,000-character limit; omitting it creates a
 side-effect-free record-only test. Use the optional `target` field for an allowed conversation entity.
-Named Jinja prompt references
-(`prompt_slug`) are now supported in 0.8.0; see [Prompts](Prompts.md).
+New and edited tasks use direct prompt text. Existing saved-prompt references remain until edited; see [Prompts](Prompts.md).
 
 ## Execution and safety
 

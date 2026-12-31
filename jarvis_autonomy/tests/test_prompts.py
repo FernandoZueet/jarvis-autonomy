@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi.testclient import TestClient
 from jarvis_api.main import create_app
 from jarvis_api.settings import Settings
+from jarvis_api.tasks.models import TaskDefinition, Interval
 
 PANEL = {"X-Remote-User-Id": "test-user", "X-Jarvis-Panel": "1"}
 TOKEN = "t" * 43
@@ -17,7 +18,8 @@ TASK = {"name": "Morning", "schedule": {"kind": "interval", "seconds": 60},
 
 def test_crud_revisions_reference_and_restart(tmp_path):
     settings = Settings(data_dir=tmp_path)
-    with TestClient(create_app(settings), client=("172.30.32.2", 1234)) as client:
+    app = create_app(settings)
+    with TestClient(app, client=("172.30.32.2", 1234)) as client:
         assert client.post(BASE, json=BODY).status_code == 401
         assert client.post(BASE + "/preview", headers=PANEL, json={"template": "{{ 1 + 1 }}"}).status_code == 409
         assert client.post(BASE, headers=PANEL, json={**BODY, "slug": "../bad"}).status_code == 422
@@ -34,13 +36,11 @@ def test_crud_revisions_reference_and_restart(tmp_path):
         rev = client.get(path + "/revisions", headers=PANEL).json()
         assert [item["revision"] for item in rev] == [2, 1]
         assert rev[1]["template"] == BODY["template"]
-        assert client.post("/api/v1/tasks", headers=PANEL, json={**TASK, "prompt": "Both"}).status_code == 409
-        assert client.post("/api/v1/tasks", headers=PANEL, json={**TASK, "prompt_slug": "missing"}).status_code == 409
-        task = client.post("/api/v1/tasks", headers=PANEL, json=TASK)
-        assert task.status_code == 201, task.text
-        assert task.json()["definition"]["handler"] == "ha.prompt"
+        assert client.post("/api/v1/tasks", headers=PANEL, json=TASK).status_code == 422
+        legacy = TaskDefinition(name="Morning", schedule=Interval(seconds=60), handler="ha.prompt", payload={"prompt_slug": "weather", "variables": {"name": "Fernando"}})
+        task = app.state.task_service.store.create(legacy, int(time.time()))
         assert client.delete(path, headers=PANEL).status_code == 409
-        task_id = task.json()["id"]
+        task_id = task.id
     with TestClient(create_app(settings), client=("172.30.32.2", 1234)) as client:
         assert client.get(path, headers=PANEL).json()["revision"] == 2
         assert client.delete("/api/v1/tasks/" + task_id, headers=PANEL).status_code == 204
@@ -64,7 +64,8 @@ def test_preview_and_latest_revision_at_execution(tmp_path):
         bridge = {"Authorization": "Bearer " + TOKEN, "X-Jarvis-Instance": app.state.instance_id}
         assert client.put("/api/v1/bridge/dispatch/targets", headers=bridge, json={"templates_enabled": True}).status_code == 204
         assert client.post(BASE, headers=PANEL, json=BODY).status_code == 201
-        task = client.post("/api/v1/tasks", headers=PANEL, json=TASK).json()
+        legacy = TaskDefinition(name="Morning", schedule=Interval(seconds=60), handler="ha.prompt", payload={"prompt_slug": "weather", "variables": {"name": "Fernando"}})
+        task = app.state.task_service.store.create(legacy, int(time.time())).model_dump()
         new_template = "Hello {{ variables.name }}"
         assert client.put(BASE + "/weather", headers=PANEL, json={"name": "Weather", "template": new_template, "revision": 1}).status_code == 200
         future = pool.submit(client.post, BASE + "/weather/render", headers=PANEL, json={"variables": {"name": "Preview"}})
@@ -124,9 +125,9 @@ def test_inline_jinja_saved_as_text(tmp_path):
     with TestClient(create_app(Settings(data_dir=tmp_path)), client=("172.30.32.2", 1234)) as client:
         path = "/api/v1/tasks"
         data = {"name": "Inline", "schedule": {"kind": "interval", "seconds": 60},
-                "prompt": "Hello {{ variables.name }}", "variables": {"name": "Fernando"}}
+                "prompt": "Hello {{ states('sensor.weather') }}"}
         response = client.post(path, headers=PANEL, json=data)
         assert response.status_code == 201, response.text
-        assert response.json()["definition"]["payload"] == {"prompt": data["prompt"], "variables": data["variables"]}
-        assert client.post(path, headers=PANEL, json={**data, "prompt": "x"*3001, "variables": {}}).status_code == 409
+        assert response.json()["definition"]["payload"] == {"prompt": data["prompt"]}
+        assert client.post(path, headers=PANEL, json={**data, "prompt": "x"*3001}).status_code == 409
         assert client.post(path, headers=PANEL, json={**data, "prompt": "{# " + "x"*4000 + " #}Hello"}).status_code == 201
