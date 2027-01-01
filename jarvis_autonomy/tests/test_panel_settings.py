@@ -118,3 +118,27 @@ def test_legacy_ai_task_allowlist_filtered_but_improvement_default_retained(tmp_
         assert settings.ai_task_entity == "ai_task.text"
     finally:
         engine.dispose()
+
+
+def test_catalog_agent_can_be_approved_for_scheduled_tasks(tmp_path):
+    config = Settings(data_dir=tmp_path, task_token=TOKEN)
+    app = create_app(config)
+    with TestClient(app, client=("172.30.32.2", 1234)) as client:
+        bridge = {"Authorization": "Bearer " + TOKEN, "X-Jarvis-Instance": app.state.instance_id}
+        settings = client.put("/api/v1/bridge/settings", headers=bridge,
+                              json={"conversation_agent": "conversation.primary"}).json()
+        catalog = {"entities": [{"entity_id": "conversation.primary", "name": "Primary"},
+                                {"entity_id": "conversation.other", "name": "Other"}]}
+        assert client.put("/api/v1/bridge/settings/entities", headers=bridge, json=catalog).status_code == 204
+        assert len(client.get("/api/v1/settings/entities", headers=PANEL).json()["entities"]) == 2
+        changed = client.patch("/api/v1/settings", headers=PANEL, json={
+            "revision": settings["revision"], "allowed_targets": ["conversation.other"]})
+        assert changed.status_code == 200
+        assert changed.json()["conversation_agent"] == "conversation.primary"
+        inventory = {"default_agent": "conversation.primary", "targets": ["conversation.primary", "conversation.other"]}
+        assert client.put("/api/v1/bridge/dispatch/targets", headers=bridge, json=inventory).status_code == 204
+        assert set(client.get("/api/v1/tasks/targets", headers=PANEL).json()["targets"]) == set(inventory["targets"])
+        task = client.post("/api/v1/tasks", headers=PANEL, json={"name": "Other agent",
+            "schedule": {"kind": "interval", "seconds": 60}, "prompt": "Hello", "target": "conversation.other"})
+        assert task.status_code == 201
+        assert task.json()["definition"]["payload"]["target"] == "conversation.other"

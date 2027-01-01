@@ -73,3 +73,6 @@ the actions it may perform.
 This release supports well-formed RSS and Atom XML only; proprietary feed
 formats, authenticated feeds, automatic redirects, and
 full-article scraping are not implemented.
+
+
+New feeds default to a six-hour polling interval (360 minutes). MCP feed and article lists return at most five results per call; use `offset` to request the next page. Existing feed intervals and HTTP API page sizes are unchanged.

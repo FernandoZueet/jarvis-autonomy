@@ -10,7 +10,7 @@ from .fetch import validate_url
 class FeedInput(Model):
     name: str = Field(min_length=1, max_length=120)
     url: str = Field(min_length=1, max_length=2048)
-    interval_minutes: int = Field(default=30, ge=5, le=1440, strict=True)
+    interval_minutes: int = Field(default=360, ge=5, le=1440, strict=True)
     retention_days: int = Field(default=1, ge=1, le=90, strict=True)
     daily_cleanup: bool = Field(default=False, strict=True)
     daily_cleanup_timezone: str | None = Field(default=None, max_length=100)

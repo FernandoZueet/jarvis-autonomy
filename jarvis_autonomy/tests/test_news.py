@@ -285,6 +285,7 @@ def test_new_feed_defaults():
     from jarvis_api.news.models import FeedInput
     feed = FeedInput(name="Example", url=URL)
     assert feed.retention_days == 1 and feed.mcp_enabled is True
+    assert feed.interval_minutes == 360
 
 
 def test_article_sorting_applies_before_pagination(tmp_path):

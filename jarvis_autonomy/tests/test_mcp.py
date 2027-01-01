@@ -204,3 +204,42 @@ def test_panel_distinguishes_enabled_tools_from_actual_exposure(tmp_path):
         memory = next(module for module in client.get("/api/v1/mcp/policy", headers=PANEL).json()["modules"] if module["id"] == "memory")
         assert sum(tool["enabled"] for tool in memory["tools"]) == len(memory["tools"]) - 1
         assert sum(tool["exposed"] for tool in memory["tools"]) == len(memory["tools"]) - 1
+
+
+def test_news_mcp_pagination_is_limited_to_five():
+    from pydantic import ValidationError
+    from jarvis_api.mcp_tools.registry import NewsPage, NewsSearch, Page
+    for schema in (NewsPage, NewsSearch):
+        assert schema().limit == 5
+        assert schema(limit=5, offset=5).offset == 5
+        with pytest.raises(ValidationError):
+            schema(limit=6)
+    assert Page().limit == 20  # Other MCP modules retain their defaults.
+
+
+def test_mcp_feed_list_respects_five_result_pages(tmp_path):
+    settings = Settings(data_dir=tmp_path, mcp_token=TOKEN)
+    with TestClient(create_app(settings), base_url=URL, client=("172.30.32.2", 1234)) as client:
+        for index in range(6):
+            response = client.post("/api/v1/news/feeds", headers=PANEL, json={
+                "name": f"Feed {index}", "url": f"https://example.com/feed-{index}.xml",
+                "enabled": False, "mcp_enabled": True})
+            assert response.status_code == 201, response.text
+        first = call(client, "news_list_feeds", {})["structuredContent"]["feeds"]
+        second = call(client, "news_list_feeds", {"offset": 5})["structuredContent"]["feeds"]
+        assert len(first) == 5 and len(second) == 1
+        assert not {feed["id"] for feed in first} & {feed["id"] for feed in second}
+        assert call(client, "news_list_feeds", {"limit": 6}).get("isError")
+
+
+def test_mcp_can_create_a_shared_prompt_when_create_tool_enabled(tmp_path):
+    settings = Settings(data_dir=tmp_path, mcp_token=TOKEN, mcp_allow_prompts=True)
+    with TestClient(create_app(settings), base_url=URL, client=("172.30.32.2", 1234)) as client:
+        result = call(client, "prompts_create", {"name": "Example", "slug": "example",
+                     "template": "{{ 1 + 1 }}", "mcp_enabled": True})
+        assert result["structuredContent"]["mcp_enabled"] is True
+        listed = call(client, "prompts_list", {})["structuredContent"]["prompts"]
+        assert [item["slug"] for item in listed] == ["example"]
+        policy(client, "prompts_create", False)
+        assert call(client, "prompts_create", {"name": "Other", "slug": "other",
+                    "template": "Hello", "mcp_enabled": True}).get("isError")

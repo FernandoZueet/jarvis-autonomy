@@ -40,14 +40,14 @@ function Overview({active}: {active: boolean}) {
     setUpcomingError("");
     api<UpcomingTask[]>("tasks/upcoming", {signal: controller.signal})
       .then(data => {if (!controller.signal.aborted) setUpcoming(data);})
-      .catch(() => {if (!controller.signal.aborted) { setUpcoming(null); setUpcomingError("Unable to load upcoming tasks."); }});
+      .catch(() => {if (!controller.signal.aborted) { setUpcoming(null); setUpcomingError(pt ? "Não foi possível carregar as próximas tarefas." : "Unable to load upcoming tasks."); }});
     api<Stats>("stats", {signal: controller.signal}).then(data => {if (!controller.signal.aborted) setStats(data);}).catch(() => {if (!controller.signal.aborted) setStats(null);});
     api<Health>("health", { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setHealth(data); })
       .catch(err => { if (!controller.signal.aborted) { setHealth(null); setError(errorMessage(err)); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [attempt, active]);
+  }, [attempt, active, pt]);
 
   return <>
     <div className="page-heading"><div><h1>{pt ? "Visão geral" : "Overview"}</h1><p className="muted">{pt ? "Acompanhe o Jarvis e a atividade da casa." : "Monitor Jarvis and your home activity."}</p></div></div>
@@ -55,9 +55,9 @@ function Overview({active}: {active: boolean}) {
       <div><span className="overview-eyebrow">JARVIS AUTONOMY</span><h2 id="health-title">{pt ? "Tudo em um só lugar" : "Everything in one place"}</h2><p>{pt ? "Estado do sistema e próximas atividades." : "System status and upcoming activity."}</p>
         <span className={error ? "overview-status offline" : loading ? "overview-status checking" : "overview-status"}><span aria-hidden="true" />{loading ? (pt ? "Verificando conexão…" : "Checking connection…") : error || (pt ? "Conectado" : "Backend connected")}</span>
       </div>
-      <div className="overview-hero-side"><button disabled={loading} onClick={() => setAttempt(n => n + 1)} aria-label="Refresh overview" title="Refresh overview"><ActionIcon name="refresh" /></button>{health && !loading && <small>{pt ? "Versão" : "Version"} {health.version}</small>}</div>
+      <div className="overview-hero-side"><button disabled={loading} onClick={() => setAttempt(n => n + 1)} aria-label={pt ? "Atualizar visão geral" : "Refresh overview"} title={pt ? "Atualizar visão geral" : "Refresh overview"}><ActionIcon name="refresh" /></button>{health && !loading && <small>{pt ? "Versão" : "Version"} {health.version}</small>}</div>
     </section>
-    {stats && <section aria-label="Autonomy statistics" className="overview-cards">
+    {stats && <section aria-label={pt ? "Estatísticas de autonomia" : "Autonomy statistics"} className="overview-cards">
       {([ ["tasks", pt ? "Tarefas ativas" : "Active tasks", stats.active_tasks], ["overview", pt ? "Falhas (24h)" : "Failed tasks (24h)", stats.failed_tasks], ["memory", pt ? "Memórias" : "Memories", stats.memory_count], ["news", pt ? "Notícias não lidas" : "Unread news", stats.unread_news], ["news", pt ? "Feeds ativos" : "Active feeds", stats.active_feeds], ["prompts", "Prompts", stats.prompt_count] ] as const).map(([icon, label, value]) => <div className="overview-card" key={label}><span className="overview-card-icon"><Icon name={icon} /></span><span className="overview-card-label">{label}</span><strong>{value}</strong></div>)}
     </section>}
     <section className="panel overview-upcoming"><div className="section-head"><div><h2>{pt ? "Próximas tarefas" : "Upcoming tasks"}</h2><p className="muted">{pt ? "Até 10 tarefas ativas · horário do navegador" : "Next 10 enabled tasks · your browser timezone"}</p></div><span className="overview-count">{upcoming?.length ?? "—"}</span></div>

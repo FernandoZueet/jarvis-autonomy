@@ -184,7 +184,7 @@ function TasksGuide() {
       <div className="help-destinations">
         <div><span className="help-tag">Process</span><h3>Conversation agent</h3><code>conversation.process</code><p>Processes a prompt through the default or specifically approved agent. Its own tool permissions govern what actions it can take. Plain speech output is stored in run history.</p></div>
       </div>
-      <Note>Choose the default conversation agent in Jarvis Settings. Retired state schedules and satellite destinations are disabled until edited. AI Task is reserved for Improve with AI.</Note>
+      <Note>The destination selector lists agents from the Home Assistant catalog. Saving a task with another agent approves it for scheduled tasks, including MCP tasks subject to their existing permissions. Choose the default conversation agent in Jarvis Settings. Retired state schedules and satellite destinations are disabled until edited. AI Task is reserved for Improve with AI.</Note>
     </Section>
     <Section title="Examples">
       <p>Create a daily task from a native action, then review and enable the returned task ID.</p>

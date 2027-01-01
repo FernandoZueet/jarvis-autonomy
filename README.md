@@ -42,7 +42,7 @@ commit messages and release notes are maintained in English.
   Home Assistant conversation agent through the single companion integration.
 
 - Optional authenticated MCP task server with persistent module and per-tool
-  exposure, MCP-owned task isolation and opt-in prompt execution.
+  exposure, MCP-owned task isolation and configurable prompt execution (enabled by default for new installations).
   See [MCP Tools](docs/MCP-Tools.md).
 
 Named Jinja prompts support CRUD, revision history, rendering via Home Assistant,
@@ -74,3 +74,45 @@ See [Development](docs/Development.md) and [Home Assistant Integration](docs/Hom
 planned are not available yet.
 
 Version 0.14.0 adds completed one-time task retention, prompt export and refreshed defaults and interface.
+
+## Home Assistant actions
+
+The companion integration exposes the following native actions in the
+`jarvis_autonomy` domain. Details and input fields are available in Home
+Assistant Developer Tools → Actions and in the linked guides.
+
+| Area | Actions | Guide |
+| --- | --- | --- |
+| Health | `get_status` | [Integration](docs/Home-Assistant-Integration.md) |
+| Tasks | `create_task`, `update_task`, `set_task_enabled`, `delete_task`, `run_task`, `get_task`, `list_tasks`, `get_task_runs` | [Tasks](docs/Native-Tasks.md) |
+| Prompts | `create_prompt`, `update_prompt`, `delete_prompt`, `get_prompt`, `list_prompts`, `render_prompt`, `get_prompt_revisions` | [Prompts](docs/Prompts.md) |
+| Memory | `create_memory`, `update_memory`, `delete_memory`, `get_memory`, `list_memory` | [Memory](docs/Memory.md) |
+| Feeds and articles | `create_feed`, `update_feed`, `delete_feed`, `get_feed`, `list_feeds`, `refresh_feed`, `list_news`, `get_news_article`, `update_news_article`, `export_feeds`, `import_feeds` | [News](docs/News.md) |
+
+## MCP tools
+
+Availability depends on the MCP connection, module and individual tool
+settings. MCP-owned task and memory operations retain their ownership and
+sharing restrictions. See [MCP tools](docs/MCP-Tools.md) for arguments and
+permissions.
+
+| Area | Tools |
+| --- | --- |
+| Tasks | `tasks_list`, `tasks_get`, `tasks_create`, `tasks_update`, `tasks_set_enabled`, `tasks_delete`, `tasks_run`, `tasks_targets`, `tasks_history` |
+| Prompts | `prompts_create`, `prompts_list`, `prompts_render` |
+| Memory | `memory_search`, `memory_get`, `memory_create`, `memory_update`, `memory_delete` |
+| News | `news_create_feed`, `news_list_feeds`, `news_search`, `news_mark_read`, `news_get_article` |
+
+News feed and article list tools return up to five results per call; use the
+`offset` argument to continue. New feeds poll every six hours by default.
+
+## Panel screenshots
+
+The following screenshots use an isolated local preview and demonstration data.
+
+![Jarvis Autonomy overview](docs/images/overview.jpg)
+
+![Jarvis Autonomy news page](docs/images/news-panel.jpg)
+
+See the [limited security review](docs/Security-Review.md) and
+[release checklist](docs/Release-Checklist.md) before production use.

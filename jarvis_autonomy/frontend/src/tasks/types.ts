@@ -44,8 +44,8 @@ export function dateLabel(seconds: number | null): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" }).format(seconds * 1000);
 }
 
-export function scheduleLabel(schedule: Schedule): string {
-  if (schedule.kind === "once") return `Once · ${dateLabel(Date.parse(schedule.at) / 1000)}`;
+export function scheduleLabel(schedule: Schedule, pt = false): string {
+  if (schedule.kind === "once") return `${pt ? "Uma vez" : "Once"} · ${dateLabel(Date.parse(schedule.at) / 1000)}`;
   if (schedule.kind === "cron") return `${schedule.expression} · ${schedule.timezone}`;
   if (schedule.kind === "state") {
     const numeric = schedule.above != null || schedule.below != null;
@@ -57,8 +57,9 @@ export function scheduleLabel(schedule: Schedule): string {
   for (const [unit, divisor] of [["day", 86400], ["hour", 3600], ["minute", 60]] as const) {
     if (schedule.seconds % divisor === 0) {
       const amount = schedule.seconds / divisor;
-      return `Every ${amount} ${unit}${amount === 1 ? "" : "s"}`;
+      const translated = {day: ["dia", "dias"], hour: ["hora", "horas"], minute: ["minuto", "minutos"]} as const;
+      return pt ? `A cada ${amount} ${translated[unit][amount === 1 ? 0 : 1]}` : `Every ${amount} ${unit}${amount === 1 ? "" : "s"}`;
     }
   }
-  return `Every ${schedule.seconds} seconds`;
+  return pt ? `A cada ${schedule.seconds} segundos` : `Every ${schedule.seconds} seconds`;
 }

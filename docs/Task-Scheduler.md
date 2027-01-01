@@ -143,3 +143,8 @@ a provider-specific billing limit.
 Completed one-time tasks created with a retention period are automatically deleted with their history after the configured number of days (default: 1). Recurring tasks, failed tasks and legacy tasks without a saved retention period are preserved.
 
 The Tasks page sorts by the nearest next execution and supports text, enabled status and local-date filters. Tasks without a next execution appear last when no date filter is applied. Leaving and returning to a page refreshes its list and closes open editors.
+
+
+### Choosing a conversation agent in the panel
+
+The task destination selector uses the Home Assistant entity catalog as well as previously approved destinations. Saving a task with a different listed conversation agent adds that agent to the shared approved destinations, so scheduled execution can use it. This approval also makes the agent available to MCP tasks subject to their existing permissions. The catalog requires a current connection to the companion integration; existing unavailable destinations remain visible while editing.
